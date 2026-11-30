@@ -17,3 +17,11 @@ backend/uploads/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Photo classifier: datasets, our own photos and trained weights stay out of Git
+# (the trained model is published to Hugging Face instead)
+ml/data/
+ml/outputs/
+ml/extra/**/*.jpg
+ml/extra/**/*.jpeg
+ml/extra/**/*.png
