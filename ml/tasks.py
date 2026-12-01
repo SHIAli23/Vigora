@@ -32,7 +32,6 @@ class TaskSettings:
     out_dir: Path  # trained model and reports (train.py / evaluate.py --out)
     extra_dir: Path  # our own photos, one folder per class
     model_name: str  # base model to fine-tune
-    downloads: bool  # build_dataset.py has public datasets for this task
 
 
 def task_settings(task: str = DEFAULT_TASK) -> TaskSettings:
@@ -44,7 +43,6 @@ def task_settings(task: str = DEFAULT_TASK) -> TaskSettings:
             out_dir=ML_DIR / "outputs",
             extra_dir=ML_DIR / "extra",
             model_name=classes.MODEL_NAME,
-            downloads=True,
         )
     if task == "origin":
         return TaskSettings(
@@ -54,7 +52,6 @@ def task_settings(task: str = DEFAULT_TASK) -> TaskSettings:
             out_dir=ML_DIR / "outputs_origin",
             extra_dir=ML_DIR / "extra_origin",
             model_name=origin_classes.MODEL_NAME,
-            downloads=False,
         )
     raise ValueError(f"unknown task {task!r} (choose from {', '.join(TASKS)})")
 

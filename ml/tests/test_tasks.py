@@ -19,7 +19,6 @@ def test_incident_settings_are_the_original_ones():
     assert task.data_dir == ML_DIR / "data"
     assert task.out_dir == ML_DIR / "outputs"
     assert task.extra_dir == ML_DIR / "extra"
-    assert task.downloads
     assert task_settings() == task  # incident is the default
 
 
@@ -31,7 +30,6 @@ def test_origin_settings():
     assert task.data_dir == ML_DIR / "data_origin"
     assert task.out_dir == ML_DIR / "outputs_origin"
     assert task.extra_dir == ML_DIR / "extra_origin"
-    assert not task.downloads
 
 
 def test_origin_classes_module():
@@ -108,9 +106,9 @@ def test_build_dataset_origin_uses_only_own_photos(tmp_path, monkeypatch, restor
     monkeypatch.setattr(build_dataset, "task_settings", lambda t: replace(task_settings(t), extra_dir=extra))
 
     out = tmp_path / "data_origin"
-    assert build_dataset.main(["--task", "origin", "--out", str(out)]) == 0
-    assert sorted(p.name for p in (out / "test").iterdir()) == sorted(origin_classes.CLASSES)
-    assert all(len(list((out / "test" / c).iterdir())) == 1 for c in origin_classes.CLASSES)
+    assert build_dataset.main(["--task", "origin", "--skip-download", "--out", str(out)]) == 0
+    assert sorted(p.name for p in (out / "test").iterdir()) == ["ai", "real"]  # no source for "internet" yet
+    assert all(len(list((out / "test" / c).iterdir())) == 1 for c in ("real", "ai"))
 
 
 # ------------------------------------------------------ train.py (needs torch)

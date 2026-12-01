@@ -32,13 +32,17 @@ How each source is read (checked against the real data):
     images, which are read from the archive the script points to, downloaded
     with datasets.DownloadManager.
 
-With --task origin (real / ai / internet, origin_classes.py) only our own
-photos from ml/extra_origin/<class>/ are used for now and the dataset is
-written to ml/data_origin.
+With --task origin the dataset of the second model (real / ai, see
+origin_classes.py) is built from open datasets into ml/data_origin instead;
+the sources and the conversion that gives every class the same file format
+are in origin_dataset.py. --holdout-source puts one source only in the test
+split (default: the DALL-E 3 images) to show how the model does on a
+generator it has never seen.
 
 Usage:
-    python ml/build_dataset.py [--task incident | origin] [--per-class 1200] [--seed 42] [--out ml/data]
-                               [--skip-download]
+    python ml/build_dataset.py [--task incident | origin] [--per-class 1200 (1500 for origin)]
+                               [--seed 42] [--out ml/data] [--skip-download]
+                               [--holdout-source susy_dalle3 | none]  (origin only)
 """
 
 from __future__ import annotations
@@ -122,8 +126,13 @@ def use_task(task: str) -> None:
     CLASSES, EXTRA_DIR = settings.classes.CLASSES, settings.extra_dir
 
 
+def own_folder() -> str:
+    """The own-photos folder as shown in sources.json (relative to the repo when inside it)."""
+    return EXTRA_DIR.relative_to(ML_DIR.parent).as_posix() if EXTRA_DIR.is_relative_to(ML_DIR.parent) else str(EXTRA_DIR)
+
+
 def make_sources() -> dict[str, Source]:
-    own = EXTRA_DIR.relative_to(ML_DIR.parent).as_posix() if EXTRA_DIR.is_relative_to(ML_DIR.parent) else str(EXTRA_DIR)
+    own = own_folder()
     return {
         OWN: Source(OWN, f"Our own photos ({own})", f"{own}/<class>/", license="own photos"),
         "firesmoke": Source("firesmoke", FIRESMOKE_REPO, hf_link(FIRESMOKE_REPO)),
@@ -238,12 +247,19 @@ def dedupe(items: Iterable[Item], max_bits: int = NEAR_DUPLICATE_BITS) -> tuple[
     return pool.items, pool.removed
 
 
-def split_items(items: list[Item], seed: int) -> dict[str, list[Item]]:
-    """Stratified 80/10/10 split per class; own photos: half to test, rest to train."""
+def split_items(
+    items: list[Item], seed: int, holdout: str | None = None, classes: Iterable[str] | None = None
+) -> dict[str, list[Item]]:
+    """Stratified 80/10/10 split per class; own photos: half to test, rest to train.
+
+    Every image of the `holdout` source goes to test only.
+    """
     splits: dict[str, list[Item]] = {s: [] for s in SPLITS}
-    for label in CLASSES:
+    for label in classes or CLASSES:
         rng = random.Random(f"{seed}:split:{label}")
         pool = sorted((i for i in items if i.label == label), key=lambda i: (i.source, i.name))
+        splits["test"] += [i for i in pool if holdout and i.source == holdout]
+        pool = [i for i in pool if not (holdout and i.source == holdout)]
         own = [i for i in pool if i.source == OWN]
         rest = [i for i in pool if i.source != OWN]
         rng.shuffle(own)
@@ -266,9 +282,11 @@ def split_items(items: list[Item], seed: int) -> dict[str, list[Item]]:
 # only as many are downloaded and converted as are actually needed.
 
 
-def load_own_photos(extra_dir: Path) -> list[Item]:
+def load_own_photos(extra_dir: Path, classes: Iterable[str] | None = None, convert=None) -> list[Item]:
+    """Our own photos from extra_dir/<class>/, converted with convert(path, label, source, name)."""
+    convert = convert or make_item
     items = []
-    for label in CLASSES:
+    for label in classes or CLASSES:
         folder = extra_dir / label
         if not folder.is_dir():
             continue
@@ -276,7 +294,7 @@ def load_own_photos(extra_dir: Path) -> list[Item]:
             if path.suffix.lower() not in IMAGE_SUFFIXES:
                 continue
             try:
-                items.append(make_item(path, label, OWN, f"{safe_name(path.stem)}_{short_id(path.name)}"))
+                items.append(convert(path, label, OWN, f"{safe_name(path.stem)}_{short_id(path.name)}"))
             except Exception as exc:  # noqa: BLE001 - a broken photo should not stop the build
                 print(f"  WARNING: skipped {path}: {exc}")
     return items
@@ -425,10 +443,9 @@ def collect(args: argparse.Namespace, sources: dict[str, Source]) -> UniquePool:
     print("  " + ", ".join(f"{c}: {own_counts[c]}" for c in CLASSES))
     sources[OWN].status = "ok"
 
-    if args.skip_download or not task_settings(args.task).downloads:
-        why = "--skip-download" if args.skip_download else f"no public datasets for --task {args.task} yet"
+    if args.skip_download:
         for key in ("firesmoke", "traffic", "imagenette"):
-            sources[key].status = f"skipped ({why})"
+            sources[key].status = "skipped (--skip-download)"
         return pool
 
     room = {c: max(0, args.per_class - own_counts[c]) for c in CLASSES}
@@ -492,7 +509,7 @@ def collect(args: argparse.Namespace, sources: dict[str, Source]) -> UniquePool:
 # ------------------------------------------------------------------ output
 
 
-def write_dataset(out: Path, splits: dict[str, list[Item]]) -> None:
+def write_dataset(out: Path, splits: dict[str, list[Item]], classes: Iterable[str] | None = None) -> None:
     for split in SPLITS:
         shutil.rmtree(out / split, ignore_errors=True)
     for split, items in splits.items():
@@ -508,7 +525,7 @@ def write_dataset(out: Path, splits: dict[str, list[Item]]) -> None:
             used.add(path)
             path.write_bytes(item.jpeg)
     for split in SPLITS:
-        for label in CLASSES:
+        for label in classes or CLASSES:
             (out / split / label).mkdir(parents=True, exist_ok=True)
 
 
@@ -522,9 +539,13 @@ def print_table(headers: list[str], rows: list[list]) -> None:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    import origin_dataset  # imported here: it imports from this module
+
     parser = argparse.ArgumentParser(description="Build the photo classifier dataset.")
     add_task_argument(parser)
-    parser.add_argument("--per-class", type=int, default=1200, help="max images per class (default 1200)")
+    parser.add_argument(
+        "--per-class", type=int, help="max images per class (default 1200; 1500 with --task origin)"
+    )
     parser.add_argument("--seed", type=int, default=42, help="random seed (default 42)")
     parser.add_argument(
         "--out", type=Path, help="output folder (default ml/data; ml/data_origin with --task origin)"
@@ -534,8 +555,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="use only our own photos from ml/extra (ml/extra_origin with --task origin)",
     )
+    parser.add_argument(
+        "--holdout-source",
+        choices=[*origin_dataset.SOURCES, "none"],
+        help=f"--task origin: put all images of this source in the test split only "
+        f"(default {origin_dataset.DEFAULT_HOLDOUT}; none: no held-out source)",
+    )
     args = parser.parse_args(argv)
     args.out = args.out or task_settings(args.task).data_dir
+    if args.task == "origin":
+        args.per_class = args.per_class or origin_dataset.DEFAULT_PER_CLASS
+        holdout = args.holdout_source or origin_dataset.DEFAULT_HOLDOUT
+        args.holdout_source = None if holdout == "none" else holdout
+    else:
+        if args.holdout_source:
+            parser.error("--holdout-source is only for --task origin")
+        args.per_class = args.per_class or 1200
     if args.per_class < 1:
         parser.error("--per-class must be at least 1")
     return args
@@ -544,30 +579,68 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     use_task(args.task)
-    sources = make_sources()
+    holdout = None
+    if args.task == "origin":
+        import origin_dataset
 
-    pool = collect(args, sources)
+        classes = list(origin_dataset.BUILT_CLASSES)
+        sources = origin_dataset.make_sources(own_folder())
+        print(f"Own photos from {EXTRA_DIR}:")
+        own = load_own_photos(
+            EXTRA_DIR,
+            classes,
+            lambda path, label, src, name: origin_dataset.make_origin_item(path, label, src, name, args.seed),
+        )
+        if args.skip_download:
+            pool = UniquePool()
+            for item in own:
+                pool.add(item)
+            sources[OWN].status = "ok"
+            for key in origin_dataset.SOURCES:
+                sources[key].status = "skipped (--skip-download)"
+        else:
+            pool = origin_dataset.collect(args, sources, own)
+            holdout = args.holdout_source
+        missing = [c for c in CLASSES if c not in classes]
+        if missing:
+            print(f"\nNo source yet for: {', '.join(missing)} (no folder is written for it)")
+    else:
+        classes = list(CLASSES)
+        sources = make_sources()
+        pool = collect(args, sources)
     chosen = pool.items
-    splits = split_items(chosen, args.seed)
+    splits = split_items(chosen, args.seed, holdout=holdout, classes=classes)
 
     print(f"\nWriting to {args.out} ...")
     args.out.mkdir(parents=True, exist_ok=True)
-    write_dataset(args.out, splits)
+    write_dataset(args.out, splits, classes)
 
     for item in chosen:
         sources[item.source].used[item.label] += 1
 
-    split_counts = {s: {c: sum(1 for i in items if i.label == c) for c in CLASSES} for s, items in splits.items()}
+    split_counts = {s: {c: sum(1 for i in items if i.label == c) for c in classes} for s, items in splits.items()}
     checked = len(chosen) + sum(pool.removed.values())
     stats = {
         "seed": args.seed,
         "per_class": args.per_class,
-        "classes": {c: sum(split_counts[s][c] for s in SPLITS) for c in CLASSES},
+        "classes": {c: sum(split_counts[s][c] for s in SPLITS) for c in classes},
         "splits": split_counts,
         "sources": {key: dict(src.used) for key, src in sources.items() if src.used},
         "candidates": checked,
         "duplicates_removed": {"exact": pool.removed["exact"], "near": pool.removed["near"]},
     }
+    source_splits = {
+        key: {s: sum(1 for i in splits[s] if i.source == key) for s in SPLITS} for key, src in sources.items() if src.used
+    }
+    if args.task == "origin":
+        stats["task"] = "origin"
+        stats["holdout_source"] = holdout
+        stats["source_splits"] = source_splits
+        stats["image_format"] = {
+            "format": "RGB JPEG in sRGB, no metadata",
+            "max_side": origin_dataset.MAX_SIDE,
+            "jpeg_quality": [origin_dataset.QUALITY_MIN, origin_dataset.QUALITY_MAX],
+        }
     (args.out / "stats.json").write_text(json.dumps(stats, indent=2, ensure_ascii=False), encoding="utf-8")
 
     source_rows = [
@@ -588,14 +661,17 @@ def main(argv: list[str] | None = None) -> int:
     print("\nImages per class and split:")
     print_table(
         ["class", *SPLITS, "total"],
-        [[c, *(split_counts[s][c] for s in SPLITS), stats["classes"][c]] for c in CLASSES]
+        [[c, *(split_counts[s][c] for s in SPLITS), stats["classes"][c]] for c in classes]
         + [["total", *(len(splits[s]) for s in SPLITS), len(chosen)]],
     )
     print("\nImages per source:")
     print_table(
-        ["source", *CLASSES, "total"],
-        [[s.name, *(s.used[c] for c in CLASSES), sum(s.used.values())] for s in sources.values()],
+        ["source", *classes, "total"],
+        [[s.name, *(s.used[c] for c in classes), sum(s.used.values())] for s in sources.values()],
     )
+    if args.task == "origin":
+        print("\nImages per source and split" + (f" ({holdout} is held out: test only)" if holdout else "") + ":")
+        print_table(["source", *SPLITS], [[key, *(n[s] for s in SPLITS)] for key, n in source_splits.items()])
     print("\nSources:")
     print_table(
         ["dataset", "license", "used", "status", "link"],
@@ -606,11 +682,11 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     warnings = [w for s in sources.values() if s.status == "ok" and (w := license_warning(s))]
-    warnings += [f"class '{c}' has no images" for c in CLASSES if stats["classes"][c] == 0]
+    warnings += [f"class '{c}' has no images" for c in classes if stats["classes"][c] == 0]
     warnings += [
         f"class '{c}' has only {stats['classes'][c]} images (target {args.per_class})"
-        for c in CLASSES
-        if 0 < stats["classes"][c] < args.per_class and not args.skip_download and task_settings(args.task).downloads
+        for c in classes
+        if 0 < stats["classes"][c] < args.per_class and not args.skip_download
     ]
     for w in warnings:
         print(f"WARNING: {w}")
