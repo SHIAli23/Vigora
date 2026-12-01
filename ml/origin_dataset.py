@@ -8,8 +8,6 @@ Builds the "real" and "ai" classes of origin_classes.py from open datasets
     ai    julienlucas/midjourney-dalle-sd-nanobananapro-dataset, label "fake"
           HPAI-BSC/SuSy-Dataset, the DALL-E 3 and DiffusionDB images
 
-"internet" has no source yet, so it gets no images and no folder.
-
 How each source is read (checked against the real data):
   * julienlucas: 11 parquet files (data/train-*, data/test-*) with the columns
     image {bytes, path} and label (0 = fake, 1 = real). The rows are stored in
@@ -47,6 +45,8 @@ from pathlib import Path
 
 from PIL import Image, ImageCms, ImageOps
 
+import origin_classes
+
 from build_dataset import (
     DOWNLOAD_BATCH,
     OWN,
@@ -71,8 +71,8 @@ SUSY_REPO = "HPAI-BSC/SuSy-Dataset"
 SUSY_ZIPS = ("train", "val", "test")
 JULIEN_LABELS = {"fake": 0, "real": 1}
 
-# The classes this dataset fills ("internet" has no source yet).
-BUILT_CLASSES = ("real", "ai")
+# The classes this dataset fills: all of origin_classes.py.
+BUILT_CLASSES = tuple(origin_classes.CLASSES)
 
 # source key -> (class, where it comes from)
 SOURCES = {

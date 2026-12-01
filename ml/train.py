@@ -39,10 +39,13 @@ Usage:
                        [--data ml/data] [--out ml/outputs]
                        [--push-to-hub --repo SHIAli23/vigora-photo-classifier]
 
---task origin trains the second model (real / ai / internet, origin_classes.py)
-from Ateeqq/ai-vs-human-image-detector on ml/data_origin into ml/outputs_origin,
-with augmentation that keeps the pixels intact (see make_transforms). Its two-class
-head is replaced by a new one (ignore_mismatched_sizes=True).
+--task origin trains the second model (real camera photo / AI-generated,
+origin_classes.py) from Ateeqq/ai-vs-human-image-detector on ml/data_origin into
+ml/outputs_origin, with augmentation that keeps the pixels intact (see
+make_transforms). The base already has a two-class head with its own labels
+("ai" / "hum"); it is replaced by a new head with ours (see load_base_model), and
+--push-to-hub --repo <user>/vigora-photo-origin uploads it with its own model card
+(origin_card.py).
 """
 
 from __future__ import annotations
@@ -129,10 +132,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error("--patience must be at least 1")
 
     if args.push_to_hub:
-        if args.task != "incident":
-            parser.error("--push-to-hub only has a model card for --task incident so far")
         if not args.repo or "/" not in args.repo:
-            parser.error("--push-to-hub needs --repo <user>/<name>, e.g. SHIAli23/vigora-photo-classifier")
+            example = "vigora-photo-origin" if args.task == "origin" else "vigora-photo-classifier"
+            parser.error(f"--push-to-hub needs --repo <user>/<name>, e.g. SHIAli23/{example}")
         if not os.environ.get("HF_TOKEN"):
             parser.error(
                 "--push-to-hub needs a Hugging Face token with write access in the HF_TOKEN environment "
@@ -297,6 +299,33 @@ def freeze_base(model) -> int:
     for p in classification_head(model).parameters():
         p.requires_grad = True
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+
+def load_base_model(model_id: str):
+    """The base model with a classification head for our classes.
+
+    A head of another size is replaced by ignore_mismatched_sizes. A head of the
+    same size but with other labels (the SigLIP base of --task origin has "ai" /
+    "hum", we have "real" / "ai") would be kept as it is, its outputs meaning
+    other classes, so it is replaced by a new one too.
+    """
+    from transformers import AutoConfig, AutoModelForImageClassification
+
+    id2label = AutoConfig.from_pretrained(model_id).id2label
+    base_labels = [id2label[i] for i in sorted(id2label)]
+    model = AutoModelForImageClassification.from_pretrained(
+        model_id,
+        num_labels=len(CLASSES),
+        id2label=ID2LABEL,
+        label2id=LABEL2ID,
+        ignore_mismatched_sizes=True,
+    )
+    named = not all(name.startswith("LABEL_") for name in base_labels)
+    if named and len(base_labels) == len(CLASSES) and base_labels != CLASSES:
+        head = classification_head(model)
+        head.reset_parameters()
+        print(f"New classification head: the base model's head ({' / '.join(base_labels)}) was replaced.")
+    return model
 
 
 def save_model(model, processor, out: Path) -> None:
@@ -806,7 +835,7 @@ classifier("photo.jpg")
 """
 
 
-def push_to_hub(repo: str, out: Path, card: str) -> str:
+def push_to_hub(repo: str, out: Path, card: str, message: str = "Upload Vigora photo classifier") -> str:
     from huggingface_hub import HfApi
 
     api = HfApi(token=os.environ["HF_TOKEN"])
@@ -815,7 +844,7 @@ def push_to_hub(repo: str, out: Path, card: str) -> str:
         repo_id=repo,
         folder_path=str(out),
         ignore_patterns=["checkpoints/**", "features/**", "runs/**", "*.lock", "training_args.bin"],
-        commit_message="Upload Vigora photo classifier",
+        commit_message=message,
     )
     api.upload_file(
         path_or_fileobj=card.encode("utf-8"),
@@ -1023,7 +1052,7 @@ def main(argv: list[str] | None = None) -> int:
     use_task(args.task)
 
     import torch
-    from transformers import AutoImageProcessor, AutoModelForImageClassification, set_seed
+    from transformers import AutoImageProcessor, set_seed
 
     gpu = torch.cuda.is_available()
     device = "cuda" if gpu else "cpu"
@@ -1040,13 +1069,7 @@ def main(argv: list[str] | None = None) -> int:
 
     set_seed(SEED)
     processor = AutoImageProcessor.from_pretrained(args.model)
-    model = AutoModelForImageClassification.from_pretrained(
-        args.model,
-        num_labels=len(CLASSES),
-        id2label=ID2LABEL,
-        label2id=LABEL2ID,
-        ignore_mismatched_sizes=True,
-    )
+    model = load_base_model(args.model)
     if args.mode != "full":
         trainable = freeze_base(model)
         total = sum(p.numel() for p in model.parameters())
@@ -1093,8 +1116,14 @@ def main(argv: list[str] | None = None) -> int:
     link = None
     if args.push_to_hub:
         print(f"\nUploading to Hugging Face ({args.repo}) ...")
-        card = build_model_card(args.repo, metrics, args.data)
-        link = push_to_hub(args.repo, args.out, card)
+        if args.task == "origin":
+            from origin_card import build_origin_model_card
+
+            card = build_origin_model_card(args.repo, metrics, args.data)
+            link = push_to_hub(args.repo, args.out, card, "Upload Vigora photo origin model")
+        else:
+            card = build_model_card(args.repo, metrics, args.data)
+            link = push_to_hub(args.repo, args.out, card)
 
     test = metrics["test"]
     best = metrics["best_validation"]

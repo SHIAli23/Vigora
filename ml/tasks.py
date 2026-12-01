@@ -1,7 +1,7 @@
 """Which model the scripts in ml/ work on (the --task option).
 
     incident  fire / accident / normal (classes.py), the default
-    origin    real / ai / internet (origin_classes.py): where a photo comes from
+    origin    real / ai (origin_classes.py): camera photo or AI-generated
 
 build_dataset.py, train.py and evaluate.py all call task_settings() to get the
 class list, folders and base model of the chosen task, so the two models never
@@ -61,5 +61,5 @@ def add_task_argument(parser: argparse.ArgumentParser) -> None:
         "--task",
         choices=TASKS,
         default=DEFAULT_TASK,
-        help="incident: fire / accident / normal (default); origin: real / ai / internet",
+        help="incident: fire / accident / normal (default); origin: real / ai",
     )

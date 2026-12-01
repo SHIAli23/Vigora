@@ -25,7 +25,7 @@ def test_incident_settings_are_the_original_ones():
 def test_origin_settings():
     task = task_settings("origin")
     assert task.classes is origin_classes
-    assert task.classes.CLASSES == ["real", "ai", "internet"]
+    assert task.classes.CLASSES == ["real", "ai"]
     assert task.model_name == "Ateeqq/ai-vs-human-image-detector"
     assert task.data_dir == ML_DIR / "data_origin"
     assert task.out_dir == ML_DIR / "outputs_origin"
@@ -33,10 +33,11 @@ def test_origin_settings():
 
 
 def test_origin_classes_module():
-    assert origin_classes.LABELS_BG == {"real": "снимка от мястото", "ai": "генерирана", "internet": "от интернет"}
-    assert origin_classes.ID2LABEL == {0: "real", 1: "ai", 2: "internet"}
-    assert origin_classes.LABEL2ID == {"real": 0, "ai": 1, "internet": 2}
-    assert "hardest" in origin_classes.__doc__
+    assert origin_classes.LABELS_BG == {"real": "снимка от камера", "ai": "генерирана"}
+    assert origin_classes.ID2LABEL == {0: "real", 1: "ai"}
+    assert origin_classes.LABEL2ID == {"real": 0, "ai": 1}
+    assert origin_classes.BASE_LABELS == {"hum": "real", "ai": "ai"}
+    assert "NOT" in origin_classes.__doc__ and "internet" in origin_classes.__doc__
 
 
 def test_tasks_never_share_folders():
@@ -80,7 +81,7 @@ def restore_incident():
 def test_use_task_switches_classes_and_back(restore_incident):
     build_dataset.use_task("origin")
     evaluate.use_task("origin")
-    assert build_dataset.CLASSES == evaluate.CLASSES == ["real", "ai", "internet"]
+    assert build_dataset.CLASSES == evaluate.CLASSES == ["real", "ai"]
     assert build_dataset.EXTRA_DIR == ML_DIR / "extra_origin"
     assert evaluate.LABELS_BG["ai"] == "генерирана"
 
@@ -107,7 +108,7 @@ def test_build_dataset_origin_uses_only_own_photos(tmp_path, monkeypatch, restor
 
     out = tmp_path / "data_origin"
     assert build_dataset.main(["--task", "origin", "--skip-download", "--out", str(out)]) == 0
-    assert sorted(p.name for p in (out / "test").iterdir()) == ["ai", "real"]  # no source for "internet" yet
+    assert sorted(p.name for p in (out / "test").iterdir()) == ["ai", "real"]
     assert all(len(list((out / "test" / c).iterdir())) == 1 for c in ("real", "ai"))
 
 
