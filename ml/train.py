@@ -1,21 +1,39 @@
-"""Fine-tune an image classifier on ml/data with the transformers Trainer.
+"""Fine-tune an image classifier on ml/data.
 
-Reads the image folder made by build_dataset.py (train / val / test), fine-tunes
-a Hugging Face model (default google/vit-base-patch16-224-in21k) on the classes
-in classes.py, evaluates the best checkpoint on the test split and saves to
-ml/outputs/:
+Reads the image folder made by build_dataset.py (train / val / test), trains a
+Hugging Face model (default google/vit-base-patch16-224-in21k) on the classes in
+classes.py, evaluates the best epoch on the test split and saves to ml/outputs/:
 
     config.json, model.safetensors, preprocessor_config.json   the model
     metrics.json            test accuracy, macro F1, per-class scores
     confusion_matrix.png    test confusion matrix (Bulgarian class names)
     training_curve.png      training loss and validation accuracy per epoch
 
+Three ways to train (run `python ml/check_pc.py` to see which suits this PC):
+
+    (default)          full fine-tuning with the transformers Trainer. Best
+                       results; needs an NVIDIA GPU to finish in minutes.
+    --freeze-backbone  the base model is frozen and only the classification
+                       layer learns, still with augmentation. Faster than full
+                       training, slower than --fast.
+    --fast             for computers without a GPU. The base model is frozen;
+                       the image features of train / val / test are computed
+                       once (cached in ml/outputs/features/ and reused while the
+                       data and the model stay the same), then the classification
+                       layer is trained on them for --epochs (default 20) with
+                       early stopping on validation F1.
+
+All three save the same files, so evaluate.py and --push-to-hub work the same.
+Ctrl+C stops cleanly: the first press stops after the current step (the last
+saved checkpoint is kept), a second press stops at once.
+
 With --push-to-hub --repo <user>/<name> the model, the files above and a model
 card (English and Bulgarian) are uploaded to Hugging Face. The token is read
 from the HF_TOKEN environment variable.
 
 Usage:
-    python ml/train.py [--epochs 4] [--lr 5e-5] [--batch-size 32]
+    python ml/train.py [--fast | --freeze-backbone] [--epochs N] [--lr LR]
+                       [--batch-size 32] [--patience 5]
                        [--model google/vit-base-patch16-224-in21k]
                        [--data ml/data] [--out ml/outputs]
                        [--push-to-hub --repo SHIAli23/vigora-photo-classifier]
@@ -24,34 +42,74 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import copy
+import hashlib
 import json
+import math
 import os
 import platform
 import shutil
+import signal
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 from classes import CLASSES, CONFIRMS_INCIDENT, ID2LABEL, LABEL2ID, LABELS_BG, MODEL_NAME
 
+# Windows without developer mode cannot make symlinks in the Hugging Face cache;
+# it still works (files are copied), so skip the long warning about it.
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+
 ML_DIR = Path(__file__).resolve().parent
 DEFAULT_DATA = ML_DIR / "data"
 DEFAULT_OUT = ML_DIR / "outputs"
 SEED = 42
+SPLITS = {"train": "train", "validation": "val", "test": "test"}  # dataset split -> folder
+FEATURES_VERSION = 1  # bump when the way features are computed changes
+# Model files written by every mode; anything else in the output folder is a report.
+MODEL_FILES = ("config.json", "model.safetensors", "preprocessor_config.json")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Fine-tune the photo classifier.")
+    parser = argparse.ArgumentParser(description="Train the photo classifier.")
     parser.add_argument("--model", default=MODEL_NAME, help=f"base model (default {MODEL_NAME})")
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA, help="image folder from build_dataset.py")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output folder (default ml/outputs)")
-    parser.add_argument("--epochs", type=float, default=4, help="training epochs (default 4)")
-    parser.add_argument("--lr", type=float, default=5e-5, help="learning rate (default 5e-5)")
-    parser.add_argument("--batch-size", type=int, default=None, help="default 32 on a GPU, 16 without")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--fast",
+        action="store_true",
+        help="for computers without a GPU: freeze the base model, compute the image features once "
+        "(cached) and train only the classification layer",
+    )
+    mode.add_argument(
+        "--freeze-backbone",
+        action="store_true",
+        help="freeze the base model and train only the classification layer, with augmentation",
+    )
+    parser.add_argument("--epochs", type=float, default=None, help="training epochs (default 4; 20 with --fast)")
+    parser.add_argument(
+        "--lr", type=float, default=None, help="learning rate (default 5e-5; 1e-3 with --fast / --freeze-backbone)"
+    )
+    parser.add_argument("--batch-size", type=int, default=None, help="default 32 on a GPU or with --fast, else 16")
+    parser.add_argument(
+        "--patience", type=int, default=5, help="--fast: stop after this many epochs without a better val F1"
+    )
     parser.add_argument("--push-to-hub", action="store_true", help="upload the model to Hugging Face")
     parser.add_argument("--repo", help="Hugging Face repo for --push-to-hub, e.g. SHIAli23/vigora-photo-classifier")
     args = parser.parse_args(argv)
+
+    args.mode = "fast" if args.fast else "freeze-backbone" if args.freeze_backbone else "full"
+    if args.epochs is None:
+        args.epochs = 20 if args.fast else 4
+    if args.lr is None:
+        args.lr = 5e-5 if args.mode == "full" else 1e-3
+    if args.epochs <= 0:
+        parser.error("--epochs must be above 0")
+    if args.patience < 1:
+        parser.error("--patience must be at least 1")
 
     if args.push_to_hub:
         if not args.repo or "/" not in args.repo:
@@ -59,12 +117,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         if not os.environ.get("HF_TOKEN"):
             parser.error(
                 "--push-to-hub needs a Hugging Face token with write access in the HF_TOKEN environment "
-                "variable (PowerShell: $env:HF_TOKEN = \"...\"; Colab: os.environ['HF_TOKEN'] = "
-                "userdata.get('HF_TOKEN'))"
+                "variable (PowerShell: $env:HF_TOKEN = \"...\")"
             )
-    for split in ("train", "val", "test"):
-        if not (args.data / split).is_dir():
-            parser.error(f"{args.data / split} not found - run build_dataset.py first")
+    for folder in SPLITS.values():
+        if not (args.data / folder).is_dir():
+            parser.error(f"{args.data / folder} not found - run build_dataset.py first")
     return args
 
 
@@ -141,9 +198,83 @@ def compute_metrics(eval_pred):
     }
 
 
-def estimate_cpu_time(model, dataset, batch_size: int, total_steps: int) -> float:
-    """Time two training steps on the CPU and scale up (seconds)."""
-    batch = collate([dataset[i] for i in range(min(batch_size, len(dataset)))])
+# ------------------------------------------------------------ model parts
+
+
+def classification_head(model):
+    """The last layer that turns image features into class scores."""
+    head = getattr(model, "classifier", None)
+    if head is None:
+        raise SystemExit(f"{type(model).__name__} has no 'classifier' layer; use full training for this model.")
+    return head
+
+
+def freeze_base(model) -> int:
+    """Freeze everything except the classification head; return the trainable parameter count."""
+    for p in model.parameters():
+        p.requires_grad = False
+    for p in classification_head(model).parameters():
+        p.requires_grad = True
+    return sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+
+def save_model(model, processor, out: Path) -> None:
+    """The final model in the Hugging Face format (same files in every mode)."""
+    out.mkdir(parents=True, exist_ok=True)
+    model.save_pretrained(str(out))
+    processor.save_pretrained(str(out))
+
+
+# --------------------------------------------------------- Ctrl+C handling
+
+
+class GracefulStop:
+    """First Ctrl+C asks the training loop to stop at a safe point; the second stops at once."""
+
+    def __init__(self) -> None:
+        self.requested = False
+        self._old = None
+
+    def __enter__(self) -> "GracefulStop":
+        if threading.current_thread() is threading.main_thread():
+            self._old = signal.signal(signal.SIGINT, self._handle)
+        return self
+
+    def __exit__(self, *exc) -> None:
+        if self._old is not None:
+            signal.signal(signal.SIGINT, self._old)
+
+    def _handle(self, signum, frame) -> None:
+        if self.requested:
+            raise KeyboardInterrupt
+        self.requested = True
+        print(
+            "\n\nCtrl+C: stopping after the current step (press Ctrl+C again to stop at once) ...",
+            flush=True,
+        )
+
+
+class Stopped(Exception):
+    """Training was stopped with Ctrl+C."""
+
+
+# --------------------------------------------------------- time estimates
+
+
+def format_duration(seconds: float) -> str:
+    if seconds >= 3600:
+        return f"{seconds / 3600:.1f} h"
+    if seconds >= 60:
+        return f"{round(seconds / 60)} min"
+    return f"{max(1, round(seconds))} s"
+
+
+def time_steps(model, dataset, batch_size: int) -> tuple[float, float]:
+    """Seconds for one training step on a batch, and for a forward pass (no gradients) per photo."""
+    import torch
+
+    n = min(batch_size, len(dataset))
+    batch = collate([dataset[i] for i in range(n)])
     model.train()
     times = []
     for _ in range(2):
@@ -152,7 +283,201 @@ def estimate_cpu_time(model, dataset, batch_size: int, total_steps: int) -> floa
         out.loss.backward()
         times.append(time.perf_counter() - start)
     model.zero_grad(set_to_none=True)
-    return times[-1] * total_steps * 1.15  # + evaluation
+    model.eval()
+    with torch.inference_mode():
+        start = time.perf_counter()
+        model(pixel_values=batch["pixel_values"])
+        forward = (time.perf_counter() - start) / n
+    return times[-1], forward
+
+
+def cpu_warning(args, model, train_ds, sizes: dict, batch_size: int, checkpoints: Path) -> str:
+    """Warning with a time estimate before training on the CPU."""
+    step, per_photo = time_steps(model, train_ds, batch_size)
+    steps = int(-(-sizes["train"] // batch_size) * args.epochs)
+    # + the validation split after every epoch and the test split at the end
+    evals = (math.ceil(args.epochs) * sizes["validation"] + sizes["test"]) * per_photo
+    total = step * steps + evals
+    fast = per_photo * sum(sizes.values())  # --fast: one forward pass over every photo
+    what = "full training" if args.mode == "full" else "training with --freeze-backbone"
+    lines = [
+        "",
+        "!" * 70,
+        f"WARNING: no NVIDIA GPU found - {what} runs on the CPU and is slow.",
+        f"  Estimated time: about {format_duration(total)} "
+        f"({steps} steps: {args.epochs:g} epochs x {-(-sizes['train'] // batch_size)} batches of {batch_size}).",
+        "  Faster on this computer:",
+        f"    python ml/train.py --fast   about {format_duration(fast)} for the image features (computed once,",
+        "                                then reused), plus seconds for training the last layer.",
+    ]
+    if args.mode == "full":
+        lines.append("    python ml/train.py --freeze-backbone   only the last layer learns, with augmentation.")
+    lines += [
+        f"  Ctrl+C stops cleanly; the model after each finished epoch is kept in {checkpoints}",
+        "!" * 70,
+        "",
+    ]
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------ feature cache
+
+
+def file_fingerprint(paths, root: Path) -> list:
+    """[relative path, size, modified time] of each file."""
+    rows = []
+    for p in sorted(paths):
+        st = p.stat()
+        rows.append([p.relative_to(root).as_posix(), st.st_size, st.st_mtime_ns])
+    return rows
+
+
+def data_fingerprint(data_dir: Path) -> str:
+    """Changes when any photo in train / val / test is added, removed or changed."""
+    files = [p for folder in SPLITS.values() for p in (data_dir / folder).rglob("*") if p.is_file()]
+    return hashlib.sha256(json.dumps(file_fingerprint(files, data_dir)).encode()).hexdigest()
+
+
+def model_fingerprint(model_id: str, model, processor) -> str:
+    """Changes when the base model or the image preparation changes."""
+    parts = {
+        "model": str(model_id),
+        "revision": getattr(model.config, "_commit_hash", None),
+        "processor": processor.to_dict(),
+    }
+    local = Path(model_id)
+    if local.is_dir():
+        parts["files"] = file_fingerprint((p for p in local.iterdir() if p.is_file()), local)
+    return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def cache_key(data_fp: str, model_fp: str) -> str:
+    return hashlib.sha256(f"v{FEATURES_VERSION}|{data_fp}|{model_fp}".encode()).hexdigest()
+
+
+def read_cache(path: Path, key: str) -> dict | None:
+    """The cached features of one split, or None if missing, broken or made from other data / model."""
+    import torch
+
+    if not path.exists():
+        return None
+    try:
+        cached = torch.load(path, map_location="cpu", weights_only=True)
+    except Exception:  # noqa: BLE001 - a broken cache file is simply recomputed
+        return None
+    return cached if cached.get("key") == key else None
+
+
+def load_or_compute_features(cache_dir: Path, split: str, key: str, compute):
+    """Features + labels of one split from the cache, or computed with compute() and cached.
+
+    Returns (features, labels, reused).
+    """
+    import torch
+
+    path = cache_dir / f"{split}.pt"
+    cached = read_cache(path, key)
+    if cached is not None:
+        return cached["features"], cached["labels"], True
+    features, labels = compute()
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    torch.save({"key": key, "features": features, "labels": labels}, tmp)
+    os.replace(tmp, path)  # never leave a half-written cache file
+    return features, labels, False
+
+
+def extract_features(model, dataset, batch_size: int, device: str, name: str, stop: GracefulStop, progress: dict):
+    """Run the frozen model once over a split and keep what goes into the classification layer.
+
+    progress = {"done": photos done in earlier splits, "total": photos in all splits still to do,
+    "started": time.time() of the first split} for the overall time estimate.
+    """
+    import torch
+
+    captured = []
+    handle = classification_head(model).register_forward_pre_hook(
+        lambda module, inputs: captured.append(inputs[0].detach().float().cpu())
+    )
+    labels: list[int] = []
+    n = len(dataset)
+    model.eval()
+    try:
+        with torch.inference_mode():
+            for start in range(0, n, batch_size):
+                batch = dataset[start : start + batch_size]
+                model(pixel_values=torch.stack(batch["pixel_values"]).to(device))
+                labels.extend(batch["label"])
+                done = start + len(batch["label"])
+                progress["done"] += len(batch["label"])
+                elapsed = time.time() - progress["started"]
+                left = elapsed / progress["done"] * (progress["total"] - progress["done"])
+                print(
+                    f"\r  {name}: {done}/{n} photos ({done * 100 // n}%) | "
+                    f"{format_duration(elapsed)} so far, about {format_duration(left)} left   ",
+                    end="",
+                    flush=True,
+                )
+                if stop.requested:
+                    print()
+                    raise Stopped
+    finally:
+        handle.remove()
+    print()
+    return torch.cat(captured), torch.tensor(labels)
+
+
+def train_head(model, feats: dict, epochs: int, lr: float, batch_size: int, patience: int, device: str, stop):
+    """Train the classification layer on cached features; keep the epoch with the best val F1.
+
+    Returns a log history in the same format as the transformers Trainer.
+    """
+    import torch
+    from torch import nn
+
+    head = classification_head(model).to(device)
+    x_train, y_train = feats["train"]
+    x_val, y_val = feats["validation"]
+    optimizer = torch.optim.AdamW(head.parameters(), lr=lr, weight_decay=0.01)
+    loss_fn = nn.CrossEntropyLoss()
+    gen = torch.Generator().manual_seed(SEED)
+
+    history: list[dict] = []
+    best_f1, best_state, since_best = -1.0, None, 0
+    for epoch in range(1, epochs + 1):
+        head.train()
+        total = 0.0
+        for idx in torch.randperm(len(y_train), generator=gen).split(batch_size):
+            loss = loss_fn(head(x_train[idx].to(device)), y_train[idx].to(device))
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+            total += loss.item() * len(idx)
+        head.eval()
+        with torch.no_grad():
+            logits = head(x_val.to(device)).float().cpu()
+        val_loss = loss_fn(logits, y_val).item()
+        m = compute_metrics((logits.numpy(), y_val.numpy()))
+        history.append({"epoch": float(epoch), "loss": total / len(y_train)})
+        history.append(
+            {"epoch": float(epoch), "eval_loss": val_loss, "eval_accuracy": m["accuracy"], "eval_f1": m["f1"]}
+        )
+        better = m["f1"] > best_f1
+        print(
+            f"  epoch {epoch:>2}/{epochs}: loss {total / len(y_train):.4f} | "
+            f"val accuracy {m['accuracy']:.3f}  F1 {m['f1']:.3f}{'  *best' if better else ''}"
+        )
+        if better:
+            best_f1, best_state, since_best = m["f1"], copy.deepcopy(head.state_dict()), 0
+        else:
+            since_best += 1
+            if since_best >= patience:
+                print(f"  No better validation F1 for {patience} epochs - stopping early.")
+                break
+        if stop.requested:
+            raise Stopped
+    head.load_state_dict(best_state)
+    return history
 
 
 # ---------------------------------------------------------------- reports
@@ -217,6 +542,21 @@ def save_training_curve(log_history: list[dict], path: Path) -> None:
     plt.close(fig)
 
 
+# How each mode is described in the model card (English, Bulgarian).
+MODE_TEXT = {
+    "full": ("with the transformers Trainer", "с transformers Trainer"),
+    "freeze-backbone": (
+        "with the transformers Trainer, training only the classification layer (the ViT base frozen)",
+        "с transformers Trainer, като е обучаван само класификационният слой (основата на ViT е замразена)",
+    ),
+    "fast": (
+        "by training only the classification layer on image features computed once with the frozen ViT base",
+        "като е обучаван само класификационният слой върху признаци на снимките, изчислени веднъж "
+        "със замразената основа на ViT",
+    ),
+}
+
+
 def build_model_card(repo: str, metrics: dict, data_dir: Path) -> str:
     """Model card text (English + Bulgarian) for the Hugging Face repo."""
     sources_path = data_dir / "sources.json"
@@ -227,6 +567,9 @@ def build_model_card(repo: str, metrics: dict, data_dir: Path) -> str:
     test = metrics["test"]
     per_class = test["per_class"]
     counts = metrics["dataset"]
+    training = metrics["training"]
+    how_en, how_bg = MODE_TEXT[training.get("mode", "full")]
+    epochs = training.get("epochs_run", training["epochs"])
 
     def source_rows() -> str:
         rows = []
@@ -284,8 +627,8 @@ Sorts photos attached to emergency reports in Vigora into three classes, so the
 ## How it was made
 
 Fine-tuned from [{metrics['base_model']}](https://huggingface.co/{metrics['base_model']}) (ViT)
-with the transformers Trainer: {metrics['training']['epochs']:g} epochs, learning rate
-{metrics['training']['learning_rate']:g}, batch size {metrics['training']['batch_size']},
+{how_en}: {epochs:g} epochs, learning rate
+{training['learning_rate']:g}, batch size {training['batch_size']},
 the best epoch chosen by validation macro F1.
 
 Images: {counts['train']} train, {counts['validation']} validation, {counts['test']} test,
@@ -344,8 +687,8 @@ classifier("photo.jpg")
 ## Как е обучен
 
 Дообучен от [{metrics['base_model']}](https://huggingface.co/{metrics['base_model']}) (ViT)
-с transformers Trainer: {metrics['training']['epochs']:g} епохи, скорост на обучение
-{metrics['training']['learning_rate']:g}, размер на партидата {metrics['training']['batch_size']};
+{how_bg}: {epochs:g} епохи, скорост на обучение
+{training['learning_rate']:g}, размер на партидата {training['batch_size']};
 избрана е най-добрата епоха по macro F1 на валидационните данни.
 
 Снимки: {counts['train']} за обучение, {counts['validation']} за валидация, {counts['test']} за тест,
@@ -385,7 +728,7 @@ def push_to_hub(repo: str, out: Path, card: str) -> str:
     api.upload_folder(
         repo_id=repo,
         folder_path=str(out),
-        ignore_patterns=["checkpoints/**", "runs/**", "*.lock", "training_args.bin"],
+        ignore_patterns=["checkpoints/**", "features/**", "runs/**", "*.lock", "training_args.bin"],
         commit_message="Upload Vigora photo classifier",
     )
     api.upload_file(
@@ -397,52 +740,34 @@ def push_to_hub(repo: str, out: Path, card: str) -> str:
     return f"https://huggingface.co/{repo}"
 
 
-# ------------------------------------------------------------------- main
+# ------------------------------------------------------------ training modes
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = parse_args(argv)
+def run_trainer(args, model, processor, ds, sizes, batch_size: int, gpu: bool, stop: GracefulStop):
+    """Full fine-tuning or --freeze-backbone with the transformers Trainer.
 
-    import numpy as np
-    import torch
-    from sklearn.metrics import classification_report, confusion_matrix
-    from transformers import AutoImageProcessor, AutoModelForImageClassification, Trainer, TrainingArguments
+    Returns (test logits, test labels, log history, epochs run).
+    """
+    from transformers import Trainer, TrainerCallback, TrainingArguments
 
-    gpu = torch.cuda.is_available()
-    batch_size = args.batch_size or (32 if gpu else 16)
-    device = torch.cuda.get_device_name(0) if gpu else "CPU"
-    print(f"Device: {device} | model: {args.model} | epochs: {args.epochs:g} | lr: {args.lr:g} | batch: {batch_size}")
+    class StopOnCtrlC(TrainerCallback):
+        def on_step_end(self, targs, state, control, **kwargs):
+            if stop.requested:
+                control.should_training_stop = True
+            return control
 
-    ds = load_data(args.data)
-    sizes = {split: len(ds[split]) for split in ("train", "validation", "test")}
-    print(f"Data from {args.data}: " + ", ".join(f"{k} {v}" for k, v in sizes.items()))
-
-    processor = AutoImageProcessor.from_pretrained(args.model)
-    model = AutoModelForImageClassification.from_pretrained(
-        args.model,
-        num_labels=len(CLASSES),
-        id2label=ID2LABEL,
-        label2id=LABEL2ID,
-        ignore_mismatched_sizes=True,
-    )
     train_tf, eval_tf = make_transforms(processor)
     train_ds = ds["train"].with_transform(train_tf)
     val_ds = ds["validation"].with_transform(eval_tf)
     test_ds = ds["test"].with_transform(eval_tf)
 
-    steps_per_epoch = -(-sizes["train"] // batch_size)
-    total_steps = int(steps_per_epoch * args.epochs)
-    if not gpu:
-        seconds = estimate_cpu_time(model, train_ds, batch_size, total_steps)
-        estimate = f"{seconds / 3600:.1f} h" if seconds >= 3600 else f"{max(1, round(seconds / 60))} min"
-        print(
-            f"\nWARNING: no GPU found - training on the CPU. Estimated time: about {estimate} "
-            f"for {total_steps} steps.\n"
-            "  Use Google Colab with a T4 GPU (Runtime -> Change runtime type) for a run of a few minutes,\n"
-            "  or try a quick run with --epochs 1.\n"
-        )
-
     checkpoints = args.out / "checkpoints"
+    if checkpoints.exists():
+        print(f"Removing checkpoints of an earlier run in {checkpoints}")
+        shutil.rmtree(checkpoints, ignore_errors=True)
+    if not gpu:
+        print(cpu_warning(args, model, train_ds, sizes, batch_size, checkpoints))
+
     training_args = TrainingArguments(
         output_dir=str(checkpoints),
         num_train_epochs=args.epochs,
@@ -461,7 +786,9 @@ def main(argv: list[str] | None = None) -> int:
         save_total_limit=2,
         save_only_model=True,
         remove_unused_columns=False,
+        # Worker processes on Windows re-import this script and make Ctrl+C hang; load in the main process.
         dataloader_num_workers=0 if platform.system() == "Windows" else 2,
+        dataloader_pin_memory=gpu,
         report_to="none",
         seed=SEED,
     )
@@ -473,40 +800,88 @@ def main(argv: list[str] | None = None) -> int:
         eval_dataset=val_ds,
         processing_class=processor,
         compute_metrics=compute_metrics,
+        callbacks=[StopOnCtrlC()],
     )
-
-    started = time.time()
     trainer.train()
-    train_minutes = (time.time() - started) / 60
+    if stop.requested:
+        raise Stopped
+    if not any("eval_f1" in h for h in trainer.state.log_history):
+        raise SystemExit("Training ended before the first validation - try more --epochs.")
 
     print("\nEvaluating the best model on the test split ...")
     prediction = trainer.predict(test_ds)
-    preds = np.argmax(prediction.predictions, axis=-1)
-    labels = prediction.label_ids
-    report = classification_report(
-        labels, preds, labels=list(range(len(CLASSES))), target_names=CLASSES, output_dict=True, zero_division=0
-    )
-    matrix = confusion_matrix(labels, preds, labels=list(range(len(CLASSES))))
-    best_val = max((h for h in trainer.state.log_history if "eval_f1" in h), key=lambda h: h["eval_f1"])
-
-    args.out.mkdir(parents=True, exist_ok=True)
-    trainer.save_model(str(args.out))  # model + image processor
     shutil.rmtree(checkpoints, ignore_errors=True)
+    return prediction.predictions, prediction.label_ids, trainer.state.log_history, trainer.state.epoch
 
+
+def run_fast(args, model, processor, ds, sizes, batch_size: int, device: str, stop: GracefulStop):
+    """--fast: cached features from the frozen base, then train the classification layer.
+
+    Returns (test logits, test labels, log history, epochs run, minutes spent on features).
+    """
+    import torch
+
+    _, eval_tf = make_transforms(processor)
+    cache_dir = args.out / "features"
+    key = cache_key(data_fingerprint(args.data), model_fingerprint(args.model, model, processor))
+    model.to(device)
+
+    to_do = [split for split in SPLITS if read_cache(cache_dir / f"{split}.pt", key) is None]
+    if to_do:
+        photos = sum(sizes[s] for s in to_do)
+        print(
+            f"\nComputing image features once for {photos} photos ({', '.join(to_do)}) on {device.upper()}; "
+            f"they are cached in {cache_dir} and reused while the data and the model stay the same."
+        )
+    else:
+        print(f"\nReusing the cached image features in {cache_dir} (data and model unchanged).")
+
+    progress = {"done": 0, "total": sum(sizes[s] for s in to_do), "started": time.time()}
+    feats = {}
+    for split in SPLITS:
+        def compute(split=split):
+            return extract_features(
+                model, ds[split].with_transform(eval_tf), batch_size, device, split, stop, progress
+            )
+
+        x, y, reused = load_or_compute_features(cache_dir, split, key, compute)
+        feats[split] = (x, y)
+        if reused and to_do:
+            print(f"  {split}: reused {len(y)} cached features")
+    feature_minutes = (time.time() - progress["started"]) / 60 if to_do else 0.0
+
+    print(f"\nTraining the classification layer for up to {int(args.epochs)} epochs (early stopping: {args.patience}):")
+    history = train_head(model, feats, int(args.epochs), args.lr, batch_size, args.patience, device, stop)
+    epochs_run = max(h["epoch"] for h in history)
+
+    head = classification_head(model)
+    with torch.no_grad():
+        logits = head(feats["test"][0].to(device)).float().cpu().numpy()
+    return logits, feats["test"][1].numpy(), history, epochs_run, feature_minutes
+
+
+# ------------------------------------------------------------------- main
+
+
+def write_outputs(args, model, processor, logits, labels, log_history, info: dict) -> dict:
+    """Save the model, metrics.json, confusion_matrix.png and training_curve.png."""
+    import numpy as np
+    from sklearn.metrics import classification_report, confusion_matrix
+
+    preds = np.argmax(logits, axis=-1)
+    ids = list(range(len(CLASSES)))
+    report = classification_report(labels, preds, labels=ids, target_names=CLASSES, output_dict=True, zero_division=0)
+    matrix = confusion_matrix(labels, preds, labels=ids)
+    best_val = max((h for h in log_history if "eval_f1" in h), key=lambda h: h["eval_f1"])
+
+    save_model(model, processor, args.out)
     metrics = {
         "base_model": args.model,
         "classes": CLASSES,
         "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "device": device,
-        "training": {
-            "epochs": args.epochs,
-            "learning_rate": args.lr,
-            "batch_size": batch_size,
-            "fp16": gpu,
-            "seed": SEED,
-            "minutes": round(train_minutes, 1),
-        },
-        "dataset": {"train": sizes["train"], "validation": sizes["validation"], "test": sizes["test"]},
+        "device": info["device"],
+        "training": info["training"],
+        "dataset": info["dataset"],
         "best_validation": {
             "epoch": best_val["epoch"],
             "accuracy": best_val["eval_accuracy"],
@@ -529,7 +904,104 @@ def main(argv: list[str] | None = None) -> int:
     }
     (args.out / "metrics.json").write_text(json.dumps(metrics, indent=2, ensure_ascii=False), encoding="utf-8")
     save_confusion_matrix(matrix, args.out / "confusion_matrix.png")
-    save_training_curve(trainer.state.log_history, args.out / "training_curve.png")
+    save_training_curve(log_history, args.out / "training_curve.png")
+    return metrics
+
+
+def print_stopped(args) -> None:
+    from transformers.trainer_utils import get_last_checkpoint
+
+    out = args.out.resolve()
+    print("\n" + "=" * 60)
+    print("Training stopped (Ctrl+C). The model in", out, "was not replaced.")
+    if args.mode == "fast":
+        cache = out / "features"
+        done = sorted(p.stem for p in cache.glob("*.pt")) if cache.is_dir() else []
+        if done:
+            print(f"Image features kept in {cache} ({', '.join(done)}); the next --fast run reuses them.")
+        else:
+            print("No image features were finished yet.")
+    else:
+        checkpoints = out / "checkpoints"
+        last = get_last_checkpoint(str(checkpoints)) if checkpoints.is_dir() else None
+        if last:
+            print(f"Last saved checkpoint (model after the last finished epoch): {last}")
+            print(f"  check it with: python ml/evaluate.py --model \"{last}\"")
+        else:
+            print("No checkpoint was saved yet (one is saved at the end of every epoch).")
+    print("=" * 60)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+
+    import torch
+    from transformers import AutoImageProcessor, AutoModelForImageClassification, set_seed
+
+    gpu = torch.cuda.is_available()
+    device = "cuda" if gpu else "cpu"
+    device_name = torch.cuda.get_device_name(0) if gpu else "CPU"
+    batch_size = args.batch_size or (32 if gpu or args.mode == "fast" else 16)
+    print(
+        f"Device: {device_name} | mode: {args.mode} | model: {args.model} | epochs: {args.epochs:g} | "
+        f"lr: {args.lr:g} | batch: {batch_size}"
+    )
+
+    ds = load_data(args.data)
+    sizes = {split: len(ds[split]) for split in SPLITS}
+    print(f"Data from {args.data}: " + ", ".join(f"{k} {v}" for k, v in sizes.items()))
+
+    set_seed(SEED)
+    processor = AutoImageProcessor.from_pretrained(args.model)
+    model = AutoModelForImageClassification.from_pretrained(
+        args.model,
+        num_labels=len(CLASSES),
+        id2label=ID2LABEL,
+        label2id=LABEL2ID,
+        ignore_mismatched_sizes=True,
+    )
+    if args.mode != "full":
+        trainable = freeze_base(model)
+        total = sum(p.numel() for p in model.parameters())
+        print(f"Base model frozen: training {trainable:,} of {total:,} parameters (the classification layer).")
+
+    started = time.time()
+    feature_minutes = None
+    try:
+        with GracefulStop() as stop:
+            if args.mode == "fast":
+                logits, labels, history, epochs_run, feature_minutes = run_fast(
+                    args, model, processor, ds, sizes, batch_size, device, stop
+                )
+            else:
+                logits, labels, history, epochs_run = run_trainer(
+                    args, model, processor, ds, sizes, batch_size, gpu, stop
+                )
+    except (Stopped, KeyboardInterrupt):
+        print_stopped(args)
+        return 130
+    train_minutes = (time.time() - started) / 60
+
+    training = {
+        "mode": args.mode,
+        "epochs": args.epochs,
+        "epochs_run": epochs_run,
+        "learning_rate": args.lr,
+        "batch_size": batch_size,
+        "fp16": gpu and args.mode != "fast",
+        "seed": SEED,
+        "minutes": round(train_minutes, 1),
+    }
+    if feature_minutes is not None:
+        training["feature_minutes"] = round(feature_minutes, 1)
+        training["patience"] = args.patience
+    info = {
+        "device": device_name,
+        "training": training,
+        "dataset": {"train": sizes["train"], "validation": sizes["validation"], "test": sizes["test"]},
+    }
+    model.to("cpu")
+    metrics = write_outputs(args, model, processor, logits, labels, history, info)
 
     link = None
     if args.push_to_hub:
@@ -538,14 +1010,20 @@ def main(argv: list[str] | None = None) -> int:
         link = push_to_hub(args.repo, args.out, card)
 
     test = metrics["test"]
+    best = metrics["best_validation"]
+    out = args.out.resolve()
     print("\n" + "=" * 60)
     print(f"Test accuracy: {test['accuracy']:.3f}   macro F1: {test['f1']:.3f}   ({sizes['test']} images)")
     for c in CLASSES:
         p = test["per_class"][c]
         print(f"  {c:<9} ({LABELS_BG[c]}): precision {p['precision']:.3f}  recall {p['recall']:.3f}")
-    print(f"Best validation epoch: {best_val['epoch']:g} (F1 {best_val['eval_f1']:.3f}), "
-          f"training took {train_minutes:.1f} min")
-    print(f"Saved to {args.out}: model, metrics.json, confusion_matrix.png, training_curve.png")
+    print(f"Best validation epoch: {best['epoch']:g} (F1 {best['f1']:.3f}), training took {train_minutes:.1f} min")
+    print(f"Saved to {out}:")
+    print(f"  model:   {', '.join(MODEL_FILES)}")
+    print("  reports: metrics.json, confusion_matrix.png, training_curve.png")
+    if args.mode == "fast":
+        print(f"  cached image features: {out / 'features'}")
+    print(f"Next: python ml/evaluate.py --model \"{out}\"")
     print(f"Model: {link}" if link else "Model: not uploaded (add --push-to-hub --repo <user>/<name>)")
     print("=" * 60)
     return 0
