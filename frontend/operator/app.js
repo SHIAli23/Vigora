@@ -227,9 +227,23 @@
   var busy = false; // an action is running
   var photoUrls = new Map(); // photo name -> blob URL (the endpoint needs the login)
 
+  // Situation guide of the open incident (GET /api/incidents/{id}/guide), kept apart from the detail.
+  var guide = null;
+  var guideRequest = 0;
+  var guideStepsOpen = false; // "Какво вижда подателят" stays open across live updates
+  var askingKeys = new Set(); // questions being sent right now
+  var guideTimer = null; // ends the "анализира се…" spinner when the model's time is up
+  var AUTO_SOURCE = "автоматичен анализ";
+  // The model gets about this long on the server (GUIDE_MODEL_TIMEOUT_S, 60 s by default).
+  var MODEL_WAIT_MS = 60000;
+  var MODEL_SEEN_KEY = "vigora.operator.guideModelSeen";
+
   function openDetail(id) {
     if (detailId !== id) {
       detail = null;
+      guide = null;
+      guideStepsOpen = false;
+      askingKeys.clear();
       detailBody.innerHTML = '<p class="hint detail-loading">Зареждане…</p>';
     }
     detailId = id;
@@ -241,8 +255,11 @@
 
   function closeDetail() {
     detailRequest++;
+    guideRequest++;
+    clearTimeout(guideTimer);
     detailId = null;
     detail = null;
+    guide = null;
     detailBody.innerHTML = "";
     detailBody.classList.add("hidden");
     detailEmpty.classList.remove("hidden");
@@ -250,6 +267,7 @@
 
   async function loadDetail() {
     if (detailId === null) return;
+    loadGuide();
     var request = ++detailRequest;
     var id = detailId;
     try {
@@ -485,6 +503,153 @@
     return '<section class="detail-section"><h3>История</h3><ol class="history">' + items.join("") + "</ol></section>";
   }
 
+  // ---------- Situation guide ----------
+
+  function toDate(value) {
+    // The server sends UTC times; add "Z" when the zone is missing.
+    if (typeof value === "string" && !/[zZ]|[+-]\d\d:?\d\d$/.test(value)) value += "Z";
+    return new Date(value);
+  }
+
+  // The model runs only when the server has it on. The panel can't ask, so it waits for the
+  // spinner until it has seen at least one model result (remembered in this browser).
+  function modelSeen() {
+    try {
+      return localStorage.getItem(MODEL_SEEN_KEY) === "1";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function rememberModel() {
+    try {
+      localStorage.setItem(MODEL_SEEN_KEY, "1");
+    } catch (e) {
+      /* only a convenience */
+    }
+  }
+
+  async function loadGuide() {
+    if (detailId === null) return;
+    var request = ++guideRequest;
+    var id = detailId;
+    try {
+      var data = await Vigora.request("/api/incidents/" + id + "/guide");
+      if (request !== guideRequest || id !== detailId) return;
+      showGuide(data);
+    } catch (e) {
+      /* the guide is a help; the rest of the detail works without it */
+    }
+  }
+
+  function showGuide(data) {
+    guideRequest++; // a guide still loading is older than this one
+    guide = data;
+    if (data.source_label === AUTO_SOURCE) rememberModel();
+    renderDetail();
+  }
+
+  // Milliseconds since the newest report or answer of the incident.
+  function sinceLastChange(d) {
+    var times = d.reports.map(function (r) { return toDate(r.created_at).getTime(); });
+    (guide.questions || []).forEach(function (q) {
+      if (q.asked && q.asked.answered_at) times.push(toDate(q.asked.answered_at).getTime());
+    });
+    return times.length ? Date.now() - Math.max.apply(null, times) : Infinity;
+  }
+
+  // "анализира се…": the model is on, its answer for the newest text has not come yet, and it still has time.
+  function guidePending(d) {
+    clearTimeout(guideTimer);
+    if (!guide || guide.source_label === AUTO_SOURCE || !modelSeen()) return false;
+    var left = MODEL_WAIT_MS - sinceLastChange(d);
+    if (left <= 0) return false;
+    guideTimer = setTimeout(renderDetail, left + 500); // hide the spinner once the time is up
+    return true;
+  }
+
+  function guideAnswerTime(q) {
+    var label = q.asked.answer_label || "";
+    return '<span class="guide-answer"><b>' + Vigora.escapeHtml(label.charAt(0).toUpperCase() + label.slice(1)) +
+      "</b> · " + Vigora.clock(q.asked.answered_at) + "</span>";
+  }
+
+  function guideQuestionHtml(q, canAsk) {
+    var state;
+    if (q.status === "answered") {
+      state = guideAnswerTime(q);
+    } else if (q.status === "asked") {
+      state = '<span class="pill pill-blue guide-sent">изпратен · ' + Vigora.clock(q.asked.asked_at) + "</span>";
+    } else if (q.status === "known") {
+      state = '<span class="guide-known">от текста: ' + Vigora.escapeHtml(q.known_answer ? q.known_answer.label : "") + "</span>";
+    } else {
+      var sending = askingKeys.has(q.key);
+      state = '<button type="button" class="btn btn-small btn-quiet" data-action="ask" data-key="' +
+        Vigora.escapeHtml(q.key) + '"' + (canAsk && !sending ? "" : " disabled") + ">" +
+        (sending ? "Изпращане…" : "Попитай подателя") + "</button>";
+    }
+    var note = q.status === "answered" && q.asked.answer_text
+      ? '<p class="guide-answer-text">„' + Vigora.escapeHtml(q.asked.answer_text) + "“</p>"
+      : "";
+    return (
+      '<li class="guide-question status-' + Vigora.escapeHtml(q.status) + '">' +
+      '<span class="guide-question-text">' + Vigora.escapeHtml(q.text) + note + "</span>" +
+      '<span class="guide-question-state">' + state + "</span></li>"
+    );
+  }
+
+  function guideHtml(d, open) {
+    var title = '<section class="detail-section guide-section" aria-labelledby="guide-title"><h3 id="guide-title">Насоки</h3>';
+    if (!guide || guide.incident_id !== d.id) {
+      return title + '<p class="hint">Зареждане…</p></section>';
+    }
+    var auto = guide.source_label === AUTO_SOURCE;
+    var summary =
+      '<p class="guide-summary">' + Vigora.escapeHtml(guide.summary) +
+      ' <span class="guide-source' + (auto ? " auto" : "") + '">' + Vigora.escapeHtml(guide.source_label) + "</span>" +
+      (guidePending(d)
+        ? ' <span class="guide-pending" role="status"><i class="guide-spinner" aria-hidden="true"></i>анализира се…</span>'
+        : "") +
+      "</p>";
+    var flags = guide.flags.length
+      ? '<div class="guide-flags">' + guide.flags.map(function (f) {
+          return '<span class="pill pill-red">' + Vigora.escapeHtml(f.label) + "</span>";
+        }).join("") + "</div>"
+      : "";
+    var steps =
+      '<details class="guide-steps" data-guide="steps"' + (guideStepsOpen ? " open" : "") + ">" +
+      "<summary>Какво вижда подателят</summary><ol>" +
+      guide.steps.map(function (s) { return "<li>" + Vigora.escapeHtml(s) + "</li>"; }).join("") +
+      "</ol></details>";
+    var questions = guide.questions.length
+      ? '<h4 class="guide-subtitle">Попитайте</h4><ul class="guide-questions">' +
+        guide.questions.map(function (q) { return guideQuestionHtml(q, open && !busy); }).join("") + "</ul>"
+      : "";
+    return title + summary + flags + steps + questions + "</section>";
+  }
+
+  async function askQuestion(key) {
+    if (detailId === null || askingKeys.has(key)) return;
+    var id = detailId;
+    askingKeys.add(key);
+    renderDetail();
+    try {
+      var view = await Vigora.request("/api/incidents/" + id + "/guide/questions", { method: "POST", json: { key: key } });
+      askingKeys.delete(key);
+      if (id === detailId) showGuide(view);
+      Vigora.toast("Въпросът е изпратен на подателя.");
+    } catch (e) {
+      askingKeys.delete(key);
+      Vigora.toast(e.message, { error: true });
+      if (id === detailId) loadGuide();
+    }
+  }
+
+  // <details> does not bubble "toggle"; listen while capturing to remember the open steps.
+  detailBody.addEventListener("toggle", function (event) {
+    if (event.target.matches && event.target.matches('[data-guide="steps"]')) guideStepsOpen = event.target.open;
+  }, true);
+
   function renderDetail() {
     if (!detail) return;
     var d = detail;
@@ -492,6 +657,7 @@
     var scroll = detailBody.scrollTop;
     detailBody.innerHTML =
       headerHtml(d) +
+      guideHtml(d, open) +
       breakdownHtml(d) +
       witnessesHtml(d) +
       (open ? teamsHtml(d) : "") +
@@ -570,6 +736,8 @@
       runAction("/assign", { team_id: teamId }, function () {
         return "Изпратен екип: " + (team ? team.name : "");
       });
+    } else if (action === "ask") {
+      askQuestion(button.dataset.key);
     } else if (action === "resolve") {
       runAction("/resolve", null, function () { return "Сигналът е приключен."; });
     } else if (action === "false") {
@@ -729,6 +897,8 @@
       showTeam(data);
       loadStats();
       loadDetail(); // the free teams to choose from may have changed
+    } else if (event === "guide_updated") {
+      if (data && data.incident_id === detailId) showGuide(data);
     } else if (event === "demo.reset") {
       clearIncidents();
       loadStats();
