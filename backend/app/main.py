@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -9,6 +10,7 @@ from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.routers import auth, incidents, meta, push, reports, teams, witness, ws
 from app.seed import seed_demo_data
+from app.services import photo_model
 
 
 @asynccontextmanager
@@ -18,6 +20,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     if settings.seed_demo_data:
         with SessionLocal() as db:
             seed_demo_data(db)
+    if photo_model.is_available():
+        # Load (and on the first start download) the photo model without delaying the start.
+        asyncio.get_running_loop().run_in_executor(None, photo_model.warm_up)
     yield
 
 

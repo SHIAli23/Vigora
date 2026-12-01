@@ -35,6 +35,13 @@ class Settings(BaseSettings):
     # Contact address the push services can use if something goes wrong.
     vapid_subject: str = "mailto:admin@example.com"
 
+    # Our trained photo classifier (see services/photo_model). Off by default; turning it on
+    # needs the packages in requirements-vision.txt. The model runs on this server.
+    photo_model_enabled: bool = False
+    photo_model_id: str = "sheniz/vigora-photo-classifier"
+    # Below this confidence the result is shown as "not sure".
+    photo_model_min_confidence: float = 0.6
+
     @field_validator("database_url")
     @classmethod
     def use_psycopg_driver(cls, url: str) -> str:

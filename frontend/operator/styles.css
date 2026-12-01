@@ -721,6 +721,38 @@ body[data-app="operator"] {
   line-height: 1.6;
 }
 
+/* What our trained classifier saw: green = matches the report, amber = does not, grey = not sure. */
+.photo-model {
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.photo-model-match {
+  color: var(--green-text);
+}
+
+.photo-model-mismatch {
+  color: var(--amber-text);
+}
+
+.photo-model-neutral {
+  color: var(--ink-soft);
+}
+
+.photo-view-info .photo-model {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+.photo-view-info .photo-model:first-child {
+  margin-left: 0;
+}
+
 .photo {
   width: 100%;
   aspect-ratio: 1;

@@ -23,7 +23,7 @@ from app.models import (
     User,
 )
 from app.rules import TEAM_KIND_LABELS, get_type
-from app.services import reputation, urgency
+from app.services import photo_model, reputation, urgency
 from app.services.dedup import find_matching_incident
 from app.services.photo_check import LEVEL_WARNING
 from app.services.photos import incident_photo_checks, photo_check_view
@@ -232,6 +232,10 @@ def incident_summary(incident: Incident, now: datetime) -> dict[str, Any]:
         "photo_warning": any(
             check.level == LEVEL_WARNING for check in incident_photo_checks(incident)
         ),
+        # True when our classifier says a photo does not show the reported incident.
+        "photo_mismatch": any(
+            row.matches is False for row in photo_model.incident_photo_analyses(incident)
+        ),
         "reports_count": incident.reports_count,
         "witness_yes": incident.witness_yes,
         "witness_no": incident.witness_no,
@@ -250,7 +254,7 @@ def incident_summary(incident: Incident, now: datetime) -> dict[str, Any]:
 
 
 def incident_detail(incident: Incident, now: datetime) -> dict[str, Any]:
-    """The summary plus the reports, witness photos, photo checks and history."""
+    """The summary plus the reports, witness photos, photo checks, model results and history."""
     detail = incident_summary(incident, now)
     detail["reports"] = [
         {
@@ -267,6 +271,10 @@ def incident_detail(incident: Incident, now: datetime) -> dict[str, Any]:
         request.photo for request in incident.witness_requests if request.photo
     ]
     detail["photo_checks"] = [photo_check_view(check) for check in incident_photo_checks(incident)]
+    detail["photo_analysis"] = [
+        photo_model.analysis_view(row, incident.type)
+        for row in photo_model.incident_photo_analyses(incident)
+    ]
     detail["events"] = [
         {"text": event.text, "created_at": iso(event.created_at)} for event in incident.events
     ]

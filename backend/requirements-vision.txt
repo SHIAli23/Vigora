@@ -1,0 +1,25 @@
+# Optional: the photo check with our trained classifier (app/services/photo_model.py).
+# Vigora works without these packages; requirements.txt does not include them on purpose.
+#
+# To turn the photo check on:
+#   1. In backend/, with the same Python environment as the server:
+#        pip install -r requirements.txt -r requirements-vision.txt
+#   2. Set PHOTO_MODEL_ENABLED=true in backend/.env and restart the server.
+#   3. On the first start the model (PHOTO_MODEL_ID, about 350 MB) is downloaded once from
+#      Hugging Face and cached. After that every photo is checked on this server: photos are
+#      never sent to Hugging Face or any other service.
+#
+# CPU only: the server needs no graphics card (about 0.2 s per photo on a normal CPU).
+# The extra index below gives the CPU build of torch (about 200 MB instead of about 2 GB of
+# NVIDIA libraries on Linux).
+# On Windows, pip install -r requirements-vision.txt installs the CPU build too. If a GPU
+# build of torch is already installed and you want the CPU one, replace it with:
+#   pip install --force-reinstall torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+# torch 2.14.1 needs Python 3.10 to 3.13 (64-bit).
+
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+torch==2.14.1
+transformers==5.20.2
+# Same version as requirements.txt.
+Pillow==13.0.0

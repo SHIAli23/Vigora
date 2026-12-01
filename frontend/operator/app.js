@@ -116,6 +116,7 @@
     }
     if (incident.has_photo) pills.push('<span class="pill">Снимка</span>');
     if (incident.photo_warning) pills.push('<span class="pill pill-red">Съмнителна снимка</span>');
+    if (incident.photo_mismatch) pills.push('<span class="pill pill-amber">Снимката не съвпада</span>');
     if (incident.assigned_team) {
       pills.push('<span class="pill pill-blue">' + Vigora.escapeHtml(incident.status_label) + "</span>");
     }
@@ -383,6 +384,31 @@
     return '<span class="pill ' + level.pill + ' photo-badge">' + Vigora.escapeHtml(level.text) + "</span>";
   }
 
+  // Photo name -> what our trained classifier saw. Only when the photo check with the model is on.
+  function photoAnalyses(d) {
+    var analyses = new Map();
+    (d.photo_analysis || []).forEach(function (a) { analyses.set(a.name, a); });
+    return analyses;
+  }
+
+  // "Модел: пожар (92%) — съвпада". Green when it matches, amber when it does not, grey otherwise.
+  function photoModelHtml(analysis) {
+    if (!analysis) return "";
+    var text = "Модел: " + analysis.label_bg + " (" + Math.round(analysis.confidence * 100) + "%)";
+    var tone = "photo-model-neutral";
+    if (analysis.matches === true) {
+      text += " — съвпада";
+      tone = "photo-model-match";
+    } else if (analysis.matches === false) {
+      text += " — не съвпада със сигнала";
+      tone = "photo-model-mismatch";
+    } else if (analysis.verdict) {
+      text += " — " + analysis.verdict;
+    }
+    return '<span class="photo-model ' + tone + '" title="' + Vigora.escapeHtml(analysis.description) + '">' +
+      Vigora.escapeHtml(text) + "</span>";
+  }
+
   function photoReasonsHtml(check) {
     if (!check || !check.reasons.length) return "";
     return '<ul class="photo-reasons">' + check.reasons.map(function (reason) {
@@ -394,6 +420,7 @@
     var names = photoNames(d);
     if (!names.length) return "";
     var checks = photoChecks(d);
+    var analyses = photoAnalyses(d);
     var items = names.map(function (name) {
       var url = photoUrls.get(name);
       var check = checks.get(name);
@@ -405,6 +432,7 @@
         (url ? '<img src="' + url + '" alt="">' : '<span class="photo-loading"></span>') +
         "</button>" +
         photoBadgeHtml(check) +
+        photoModelHtml(analyses.get(name)) +
         "</div>"
       );
     });
@@ -524,13 +552,15 @@
       var url = photoUrls.get(button.dataset.name);
       if (!url) return;
       var check = photoChecks(detail).get(button.dataset.name);
+      var analysis = photoAnalyses(detail).get(button.dataset.name);
       document.getElementById("photo-view-img").src = url;
       // The reasons are shown with the opened photo, where there is room to read them.
       var info = document.getElementById("photo-view-info");
-      info.innerHTML = check
-        ? photoBadgeHtml(check) + photoReasonsHtml(check) + '<p class="photo-view-note">Проверката показва сигнали, не присъда.</p>'
+      info.innerHTML = check || analysis
+        ? photoBadgeHtml(check) + photoModelHtml(analysis) + photoReasonsHtml(check) +
+          '<p class="photo-view-note">Проверката показва сигнали, не присъда.</p>'
         : "";
-      info.hidden = !check;
+      info.hidden = !(check || analysis);
       photoView.showModal();
     }
   });

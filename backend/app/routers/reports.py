@@ -2,7 +2,16 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    UploadFile,
+    status,
+)
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -14,7 +23,9 @@ from app.models import CITIZEN, Report, User
 from app.realtime import manager
 from app.rules import INCIDENT_TYPES, get_type
 from app.services.geo import is_valid_point
+from app.services import photo_model
 from app.services.incidents import STATUS_LABELS, add_event, iso, submit_report
+from app.services.photo_analysis import analyze_photo
 from app.services.photos import known_hashes, record_photo_check, save_photo
 from app.services.ratelimit import RateLimiter
 from app.services.witnesses import create_requests, find_witnesses
@@ -32,6 +43,7 @@ def _asked_text(count: int) -> str:
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def send_report(
+    background: BackgroundTasks,
     type: str = Form(...),
     lat: float = Form(...),
     lng: float = Form(...),
@@ -72,6 +84,9 @@ async def send_report(
         incident, now, event="incident.created" if is_new else "incident.updated"
     )
     await notify.witness_questions(incident, requests)
+    if photo_name and photo_model.is_available():
+        # Runs after the response is sent; the urgency does not depend on it.
+        background.add_task(analyze_photo, photo_name, incident.id)
 
     return {
         "report_id": report.id,
