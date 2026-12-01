@@ -227,6 +227,8 @@ class GuideAnalysis(Base):
     source: Mapped[str] = mapped_column(String(10))  # rules or model
     situations: Mapped[str] = mapped_column(Text, default="[]")
     facts: Mapped[str] = mapped_column(Text, default="{}")
+    # Question keys that still need an answer (JSON list); for the model, the ones it picked.
+    missing_questions: Mapped[str] = mapped_column(Text, default="[]")
     summary: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 

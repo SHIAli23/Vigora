@@ -165,16 +165,16 @@ def test_merge_without_a_model_is_the_rules_result():
     assert merge("medical", rules, None) is rules
 
 
-def test_merge_keeps_only_known_keys_of_the_type():
+def test_merge_keeps_only_known_keys_of_the_type_and_the_model_wins_the_situation():
     rules = analyse_rules("medical", "не диша")
     model = model_result(
         ["chest_pain", "made_up_situation", "car_fire"],  # car_fire is not a medical situation
         {"conscious": "no", "made_up_question": "yes", "breathing_hard": "maybe", "breathing": "yes"},
     )
     merged = merge("medical", rules, model)
-    assert merged.situations == ("not_breathing", "chest_pain")
+    assert merged.situations == ("chest_pain",)  # the model's valid situation wins
     assert merged.facts == {"breathing": "no", "conscious": "no"}  # the rules' breathing fact wins
-    assert "unconscious" in merged.flags
+    assert merged.flags == ("not_breathing", "unconscious")  # flags from both
     assert merged.source == "rules+model"
     assert all(step in {st for s in guide.guide().situations for st in s.steps} | set(guide.guide().always_steps)
                for step in merged.steps)
@@ -184,6 +184,21 @@ def test_merge_replaces_the_fallback_when_the_model_finds_a_situation():
     rules = analyse_rules("medical", "бабата не е добре")
     assert rules.situations == ("medical_general",)
     assert merge("medical", rules, model_result(["chest_pain"])).situations == ("chest_pain",)
+
+
+def test_merge_keeps_the_rules_when_the_model_gives_only_the_fallback_or_nothing_valid():
+    rules = analyse_rules("medical", "не диша")
+    assert merge("medical", rules, model_result(["medical_general"])).situations == ("not_breathing",)
+    assert merge("medical", rules, model_result(["car_fire", "flood"])).situations == ("not_breathing",)
+
+
+def test_merge_puts_the_models_missing_questions_first_and_uses_its_summary():
+    rules = analyse_rules("medical", "не диша")
+    model = GuideResult("model", (), {}, (), (), ("weapon", "breathing", "made_up"), "Мъж не диша на спирката.")
+    merged = merge("medical", rules, model)
+    assert merged.open_questions[0] == "weapon"
+    assert "breathing" not in merged.open_questions and "made_up" not in merged.open_questions
+    assert merged.summary == "Мъж не диша на спирката."
 
 
 # ------------------------------------------------------------------ the API

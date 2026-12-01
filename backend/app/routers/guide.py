@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app import notify
@@ -10,7 +10,8 @@ from app.database import get_db, utcnow
 from app.deps import require_role
 from app.models import CITIZEN, OPERATOR, GuideQuestion, Incident, User
 from app.schemas import GuideAnswerIn, GuideAskIn
-from app.services import guide_questions
+from app.services import guide_model, guide_questions
+from app.services.guide_analysis import analyze_with_model
 from app.services.guide_questions import GuideError
 
 router = APIRouter(prefix="/api", tags=["guide"])
@@ -75,6 +76,7 @@ def my_questions(
 async def answer_question(
     question_id: int,
     body: GuideAnswerIn,
+    background: BackgroundTasks,
     user: User = Depends(require_role(CITIZEN)),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
@@ -92,6 +94,9 @@ async def answer_question(
     view = guide_questions.guide_view(db, incident)
     await notify.guide_updated(view)
     await notify.incident_changed(incident, now)
+    if guide_model.is_available():
+        # The model reads the text again with the new answer, after the response is sent.
+        background.add_task(analyze_with_model, incident.id, row.report_id)
     result = guide_questions.current_result(db, incident)
     return {
         "question": guide_questions.question_row_view(row),

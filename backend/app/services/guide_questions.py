@@ -60,6 +60,7 @@ def store(db: Session, incident: Incident, report_id: int | None, result: guide.
             source=guide.SOURCE_MODEL if result.source == guide.SOURCE_MODEL else guide.SOURCE_RULES,
             situations=json.dumps(list(result.situations)),
             facts=json.dumps(result.facts, ensure_ascii=False),
+            missing_questions=json.dumps(list(result.open_questions)),
             summary=result.summary,
             created_at=now,
         )
@@ -89,9 +90,17 @@ def current_result(db: Session, incident: Incident) -> guide.GuideResult:
     )
     model_row = _latest(db, incident.id, guide.SOURCE_MODEL)
     model = None
-    if model_row is not None:
-        model = guide.build(
-            incident.type, json.loads(model_row.situations), json.loads(model_row.facts), source=guide.SOURCE_MODEL
+    # Only a model answer that is newer than the rules' one counts: after a new report or an
+    # answer the rules run at once, and the model's view of the old text is out of date.
+    if model_row is not None and (model_row.created_at, model_row.id) >= (rules_row.created_at, rules_row.id):
+        model = guide.GuideResult(
+            source=guide.SOURCE_MODEL,
+            situations=tuple(json.loads(model_row.situations)),
+            facts=json.loads(model_row.facts),
+            flags=(),
+            steps=(),
+            open_questions=tuple(json.loads(model_row.missing_questions or "[]")),
+            summary=model_row.summary,
         )
     return guide.merge(incident.type, rules, model)
 

@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 from pathlib import Path
 from typing import Protocol
@@ -36,6 +36,8 @@ GUIDE_FILE = Path(__file__).resolve().parents[1] / "guide" / "situations_bg.json
 SOURCE_RULES = "rules"
 SOURCE_MODEL = "model"
 SOURCES = (SOURCE_RULES, SOURCE_MODEL)
+# What the operator sees as the source of the analysis.
+SOURCE_LABELS = {SOURCE_RULES: "по ключови думи", SOURCE_MODEL: "автоматичен анализ"}
 
 
 class GuideDataError(ValueError):
@@ -257,42 +259,45 @@ class GuideAnalyser(Protocol):
 
 
 def merge(incident_type: str, rules: GuideResult, model: GuideResult | None) -> GuideResult:
-    """The rules' result plus what the model adds, limited to keys that exist in the list.
+    """The rules' result combined with the model's, limited to keys that exist in the list.
 
-    - situations: the union, but only situations of the list that apply to the incident type;
+    - situations: the model wins when it gives a valid, specific situation of this incident type
+      (at most two); otherwise the rules' situations stay;
     - facts: the model may fill in questions the rules don't know yet, with allowed options only;
-      the citizen's answers and the rules' facts always win.
+      the citizen's answers and the rules' facts always win;
+    - flags: from both;
+    - open questions: the model's missing questions first, then the chosen situations' ones;
+    - summary: the model's sentence when it gave one.
+    Steps always come from the list, for the chosen situations.
     """
     if model is None:
         return rules
     data = guide()
-    situations = list(rules.situations)
-    fallback_only = all(_is_fallback(k) for k in situations)
-    extra = [
+    valid = [
         k
-        for k in model.situations
-        if k not in situations and (s := _situation(k)) is not None and incident_type in s.incident_types
-        and not s.fallback
-    ]
-    if extra and fallback_only:
-        situations = []  # the model found a real situation: the fallback is no longer needed
-    situations += extra
+        for k in dict.fromkeys(model.situations)
+        if (s := _situation(k)) is not None and incident_type in s.incident_types and not s.fallback
+    ][:2]
+    situations = valid or list(rules.situations)
 
     facts = dict(rules.facts)
     for qkey, option in model.facts.items():
         question = data.questions.get(qkey)
         if question is not None and option in question.options and qkey not in facts:
             facts[qkey] = option
-    return build(incident_type, situations, facts, rules.answered, f"{SOURCE_RULES}+{SOURCE_MODEL}")
+
+    merged = build(incident_type, situations, facts, rules.answered, f"{SOURCE_RULES}+{SOURCE_MODEL}")
+    missing = [q for q in model.open_questions if q in data.questions and q not in facts]
+    return replace(
+        merged,
+        flags=tuple(dict.fromkeys(rules.flags + merged.flags)),
+        open_questions=tuple(dict.fromkeys(missing + list(merged.open_questions))),
+        summary=model.summary or merged.summary,
+    )
 
 
 def _situation(key: str) -> Situation | None:
     return next((s for s in guide().situations if s.key == key), None)
-
-
-def _is_fallback(key: str) -> bool:
-    situation = _situation(key)
-    return situation is not None and situation.fallback
 
 
 # ------------------------------------------------------------- views
@@ -308,6 +313,7 @@ def result_view(result: GuideResult) -> dict:
     data = guide()
     return {
         "source": result.source,
+        "source_label": SOURCE_LABELS[SOURCE_MODEL if SOURCE_MODEL in result.source else SOURCE_RULES],
         "situations": [{"key": k, "title": s.title} for k in result.situations if (s := _situation(k))],
         "flags": [{"key": k, "label": data.flags[k].label} for k in result.flags],
         "steps": list(result.steps),

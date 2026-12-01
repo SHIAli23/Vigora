@@ -1,0 +1,22 @@
+[
+  {"text": "Мъж падна на спирката и не диша", "type": "medical", "expected": "not_breathing"},
+  {"text": "Баба ми припадна в кухнята и не отговаря", "type": "medical", "expected": "unconscious"},
+  {"text": "Човекът посиня и не си поема въздух", "type": "medical", "expected": "not_breathing"},
+  {"text": "Порязал се е с флекс, тече много кръв от крака", "type": "medical", "expected": "heavy_bleeding"},
+  {"text": "Баща ми се хвана за сърцето и пребледня", "type": "medical", "expected": "chest_pain"},
+  {"text": "Момче се тресе на земята, има пяна на устата", "type": "medical", "expected": "seizure"},
+  {"text": "Жена се подхлъзна на леда и не може да стане", "type": "medical", "expected": "fall_injury"},
+  {"text": "Детето се попари с вряща вода от чайника", "type": "medical", "expected": "burn"},
+  {"text": "Изпил е половин бутилка препарат за чистене", "type": "medical", "expected": "poisoning"},
+  {"text": "Във входа се усеща силна миризма на газ", "type": "fire", "expected": "gas_smell"},
+  {"text": "Излизат пламъци от прозореца на третия етаж", "type": "fire", "expected": "building_fire"},
+  {"text": "Целият коридор е пълен с черен пушек", "type": "fire", "expected": "building_smoke"},
+  {"text": "Колата на паркинга се запали", "type": "fire", "expected": "car_fire"},
+  {"text": "Два автомобила се удариха челно на кръстовището", "type": "accident", "expected": "road_accident"},
+  {"text": "Шофьорът е заклещен в смачканата кола", "type": "accident", "expected": "people_trapped"},
+  {"text": "Пред магазина трима бият едно момче", "type": "violence", "expected": "violence_now"},
+  {"text": "Мъжът с ножа още е в двора и се оглежда", "type": "violence", "expected": "attacker_nearby"},
+  {"text": "Някой остави кашон с жици до входа на метрото", "type": "suspicious", "expected": "suspicious_object"},
+  {"text": "Не се чувства добре, вие й се свят", "type": "medical", "expected": "medical_general"},
+  {"text": "Странен човек обикаля колите на паркинга", "type": "suspicious", "expected": "suspicious_general"}
+]

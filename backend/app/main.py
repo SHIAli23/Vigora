@@ -11,7 +11,7 @@ from app.database import Base, SessionLocal, engine
 from app.routers import auth, guide, incidents, meta, push, reports, teams, witness, ws
 from app.seed import seed_demo_data
 from app.services import guide as guide_service
-from app.services import photo_model, photo_origin
+from app.services import guide_model, photo_model, photo_origin
 
 
 @asynccontextmanager
@@ -28,6 +28,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         asyncio.get_running_loop().run_in_executor(None, photo_model.warm_up)
     if photo_origin.is_available():
         asyncio.get_running_loop().run_in_executor(None, photo_origin.warm_up)
+    if guide_model.is_available():
+        # Load (and on the first start download) the guide's language model in the background.
+        asyncio.get_running_loop().run_in_executor(None, guide_model.warm_up)
     yield
 
 
