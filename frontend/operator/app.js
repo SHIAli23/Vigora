@@ -409,6 +409,29 @@
       Vigora.escapeHtml(text) + "</span>";
   }
 
+  // Photo name -> where it probably comes from (our real-vs-AI model + the photo check).
+  function photoOrigins(d) {
+    var origins = new Map();
+    (d.photo_origin || []).forEach(function (o) { origins.set(o.name, o); });
+    return origins;
+  }
+
+  // "Произход: вероятно генерирана (84%)", coloured by level: green ok, amber check, red warning.
+  function photoOriginHtml(origin) {
+    if (!origin) return "";
+    var text = "Произход: " + origin.short;
+    if (origin.confidence !== null && origin.confidence !== undefined) {
+      text += " (" + Math.round(origin.confidence * 100) + "%)";
+    }
+    return '<span class="photo-origin photo-origin-' + Vigora.escapeHtml(origin.level) + '" title="' +
+      Vigora.escapeHtml(origin.line) + '">' + Vigora.escapeHtml(text) + "</span>";
+  }
+
+  function photoOriginReasonsHtml(origin) {
+    if (!origin || !origin.reasons.length) return "";
+    return '<p class="photo-origin-reasons">' + Vigora.escapeHtml(origin.text + ": " + origin.reasons.join("; ")) + "</p>";
+  }
+
   function photoReasonsHtml(check) {
     if (!check || !check.reasons.length) return "";
     return '<ul class="photo-reasons">' + check.reasons.map(function (reason) {
@@ -421,6 +444,7 @@
     if (!names.length) return "";
     var checks = photoChecks(d);
     var analyses = photoAnalyses(d);
+    var origins = photoOrigins(d);
     var items = names.map(function (name) {
       var url = photoUrls.get(name);
       var check = checks.get(name);
@@ -433,12 +457,14 @@
         "</button>" +
         photoBadgeHtml(check) +
         photoModelHtml(analyses.get(name)) +
+        photoOriginHtml(origins.get(name)) +
         "</div>"
       );
     });
     return (
       '<section class="detail-section"><h3>Снимки</h3>' +
       '<p class="photos-note">Проверката показва сигнали, не присъда.</p>' +
+      (origins.size ? '<p class="photos-note photos-note-origin">Подсказка, не присъда.</p>' : "") +
       '<div class="photos">' + items.join("") + "</div></section>"
     );
   }
@@ -553,14 +579,17 @@
       if (!url) return;
       var check = photoChecks(detail).get(button.dataset.name);
       var analysis = photoAnalyses(detail).get(button.dataset.name);
+      var origin = photoOrigins(detail).get(button.dataset.name);
       document.getElementById("photo-view-img").src = url;
       // The reasons are shown with the opened photo, where there is room to read them.
       var info = document.getElementById("photo-view-info");
-      info.innerHTML = check || analysis
-        ? photoBadgeHtml(check) + photoModelHtml(analysis) + photoReasonsHtml(check) +
-          '<p class="photo-view-note">Проверката показва сигнали, не присъда.</p>'
+      info.innerHTML = check || analysis || origin
+        ? photoBadgeHtml(check) + photoModelHtml(analysis) + photoOriginHtml(origin) +
+          photoReasonsHtml(check) + photoOriginReasonsHtml(origin) +
+          '<p class="photo-view-note">Проверката показва сигнали, не присъда.' +
+          (origin ? " Произход: подсказка, не присъда." : "") + "</p>"
         : "";
-      info.hidden = !(check || analysis);
+      info.hidden = !(check || analysis || origin);
       photoView.showModal();
     }
   });

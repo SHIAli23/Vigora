@@ -57,6 +57,13 @@ GENERATED_SOURCE_TYPE = b"trainedalgorithmicmedia"
 
 REASON_GENERATED = "Има данни, че е генерирана от програма"
 REASON_REUSED = "Същата снимка вече е изпращана"
+REASON_NO_CAMERA = "Няма данни от камера (може да е изтеглена или екранна снимка)"
+REASON_TODAY = "Направена днес"
+REASON_SAME_PLACE = "Мястото на снимката съвпада"
+# These reasons start with a fixed text and end with a value (camera name, days, distance).
+REASON_CAMERA_START = "Направена с камера"
+REASON_OLD_START = "Направена преди"
+REASON_FAR_START = "Снимката е направена на"
 
 
 @dataclass
@@ -129,11 +136,11 @@ def _check_camera(exif: Image.Exif, signals: _Signals) -> None:
     make = _clean(exif.get(TAG_MAKE))
     model = _clean(exif.get(TAG_MODEL))
     if not make and not model:
-        signals.reasons.append("Няма данни от камера (може да е изтеглена или екранна снимка)")
+        signals.reasons.append(REASON_NO_CAMERA)
         return
     # Many cameras repeat the make in the model ("Canon EOS R6"), so do not write it twice.
     name = model if make and model.lower().startswith(make.lower()) else f"{make} {model}".strip()
-    signals.reasons.append(f"Направена с камера ({name})")
+    signals.reasons.append(f"{REASON_CAMERA_START} ({name})")
     signals.has_camera = True
 
 
@@ -172,10 +179,10 @@ def _check_date_taken(exif: Image.Exif, now: datetime, signals: _Signals) -> Non
     age = now - taken
     # A camera clock without a time zone can be a few hours ahead, so the window is both ways.
     if abs(age) <= RECENT:
-        signals.reasons.append("Направена днес")
+        signals.reasons.append(REASON_TODAY)
         signals.is_recent = True
     elif age > RECENT:
-        signals.reasons.append(f"Направена преди {_days_text(age.days)}")
+        signals.reasons.append(f"{REASON_OLD_START} {_days_text(age.days)}")
         signals.warning = True
     # A date more than a day in the future means a wrong clock: no reason, and not "recent".
 
@@ -206,9 +213,9 @@ def _check_gps(exif: Image.Exif, report_lat: float, report_lng: float, signals: 
         return
     meters = distance_m(lat, lng, report_lat, report_lng)
     if meters < SAME_PLACE_M:
-        signals.reasons.append("Мястото на снимката съвпада")
+        signals.reasons.append(REASON_SAME_PLACE)
     else:
-        signals.reasons.append(f"Снимката е направена на {_km_text(meters)} км от сигнала")
+        signals.reasons.append(f"{REASON_FAR_START} {_km_text(meters)} км от сигнала")
         signals.warning = True
 
 

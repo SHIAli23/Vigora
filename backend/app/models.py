@@ -123,6 +123,9 @@ class Report(Base):
     photo_analysis: Mapped["PhotoAnalysis | None"] = relationship(
         primaryjoin="foreign(Report.photo) == PhotoAnalysis.name", viewonly=True
     )
+    photo_origin: Mapped["PhotoOrigin | None"] = relationship(
+        primaryjoin="foreign(Report.photo) == PhotoOrigin.name", viewonly=True
+    )
 
 
 class WitnessRequest(Base):
@@ -147,6 +150,9 @@ class WitnessRequest(Base):
     )
     photo_analysis: Mapped["PhotoAnalysis | None"] = relationship(
         primaryjoin="foreign(WitnessRequest.photo) == PhotoAnalysis.name", viewonly=True
+    )
+    photo_origin: Mapped["PhotoOrigin | None"] = relationship(
+        primaryjoin="foreign(WitnessRequest.photo) == PhotoOrigin.name", viewonly=True
     )
 
 
@@ -182,6 +188,25 @@ class PhotoAnalysis(Base):
     # or when this report type is not compared.
     matches: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     description: Mapped[str] = mapped_column(String(200))  # for example "снимката показва пожар"
+    model: Mapped[str] = mapped_column(String(200))  # Hugging Face model id
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class PhotoOrigin(Base):
+    """Where one saved photo probably comes from: our real-vs-AI model combined with the photo
+    check (see services/photo_origin). Only the result is kept, never the original photo.
+
+    A hint for the operator: it never changes the urgency or rejects a report.
+    """
+
+    __tablename__ = "photo_origins"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), unique=True)  # file name in uploads
+    label: Mapped[str] = mapped_column(String(20))  # the model's answer: real or ai
+    confidence: Mapped[float] = mapped_column(Float)  # 0 to 1, of that answer
+    level: Mapped[str] = mapped_column(String(10))  # combined level: ok, check or warning
+    text: Mapped[str] = mapped_column(String(500))  # the combined line, with the reasons
     model: Mapped[str] = mapped_column(String(200))  # Hugging Face model id
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 

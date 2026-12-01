@@ -21,7 +21,7 @@ from app.database import get_db, utcnow
 from app.deps import require_role
 from app.models import ANSWER_NO, ANSWER_YES, CITIZEN, OPEN_STATUSES, Incident, User, WitnessRequest
 from app.rules import WITNESS_ANSWER_WINDOW_MIN
-from app.services import photo_model
+from app.services import photo_model, photo_origin
 from app.services.incidents import add_event
 from app.services.photo_analysis import analyze_photo
 from app.services.photos import known_hashes, record_photo_check, save_photo
@@ -97,4 +97,8 @@ async def answer_question(
     if photo_name and photo_model.is_available():
         # Runs after the response is sent; the urgency does not depend on it.
         background.add_task(analyze_photo, photo_name, incident.id)
+    if photo_name and photo_origin.is_available():
+        # The model looks at the photo as it was sent; only its answer is kept.
+        original = await photo_origin.original_bytes(photo)
+        background.add_task(photo_origin.analyze_origin, photo_name, incident.id, original)
     return {"request_id": request.id, "incident_id": incident.id, "answer": answer}
