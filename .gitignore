@@ -18,6 +18,9 @@ backend/uploads/
 .DS_Store
 Thumbs.db
 
+# Photo classifier: its own virtual environment (python -m venv ml/.venv)
+ml/.venv/
+
 # Photo classifier: datasets, our own photos and trained weights stay out of Git
 # (the trained model is published to Hugging Face instead)
 ml/data/
