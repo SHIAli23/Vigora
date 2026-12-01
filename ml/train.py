@@ -32,11 +32,17 @@ card (English and Bulgarian) are uploaded to Hugging Face. The token is read
 from the HF_TOKEN environment variable.
 
 Usage:
-    python ml/train.py [--fast | --freeze-backbone] [--epochs N] [--lr LR]
+    python ml/train.py [--task incident | origin]
+                       [--fast | --freeze-backbone] [--epochs N] [--lr LR]
                        [--batch-size 32] [--patience 5]
                        [--model google/vit-base-patch16-224-in21k]
                        [--data ml/data] [--out ml/outputs]
                        [--push-to-hub --repo SHIAli23/vigora-photo-classifier]
+
+--task origin trains the second model (real / ai / internet, origin_classes.py)
+from Ateeqq/ai-vs-human-image-detector on ml/data_origin into ml/outputs_origin,
+with augmentation that keeps the pixels intact (see make_transforms). Its two-class
+head is replaced by a new one (ignore_mismatched_sizes=True).
 """
 
 from __future__ import annotations
@@ -56,15 +62,13 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from classes import CLASSES, CONFIRMS_INCIDENT, ID2LABEL, LABEL2ID, LABELS_BG, MODEL_NAME
+from classes import CLASSES, CONFIRMS_INCIDENT, ID2LABEL, LABEL2ID, LABELS_BG
+from tasks import add_task_argument, task_settings
 
 # Windows without developer mode cannot make symlinks in the Hugging Face cache;
 # it still works (files are copied), so skip the long warning about it.
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
-ML_DIR = Path(__file__).resolve().parent
-DEFAULT_DATA = ML_DIR / "data"
-DEFAULT_OUT = ML_DIR / "outputs"
 SEED = 42
 SPLITS = {"train": "train", "validation": "val", "test": "test"}  # dataset split -> folder
 FEATURES_VERSION = 1  # bump when the way features are computed changes
@@ -74,9 +78,18 @@ MODEL_FILES = ("config.json", "model.safetensors", "preprocessor_config.json")
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train the photo classifier.")
-    parser.add_argument("--model", default=MODEL_NAME, help=f"base model (default {MODEL_NAME})")
-    parser.add_argument("--data", type=Path, default=DEFAULT_DATA, help="image folder from build_dataset.py")
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output folder (default ml/outputs)")
+    add_task_argument(parser)
+    parser.add_argument(
+        "--model",
+        help=f"base model (default {task_settings('incident').model_name}; "
+        f"{task_settings('origin').model_name} with --task origin)",
+    )
+    parser.add_argument(
+        "--data", type=Path, help="image folder from build_dataset.py (default ml/data; ml/data_origin with --task origin)"
+    )
+    parser.add_argument(
+        "--out", type=Path, help="output folder (default ml/outputs; ml/outputs_origin with --task origin)"
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--fast",
@@ -101,6 +114,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--repo", help="Hugging Face repo for --push-to-hub, e.g. SHIAli23/vigora-photo-classifier")
     args = parser.parse_args(argv)
 
+    task = task_settings(args.task)
+    args.model = args.model or task.model_name
+    args.data = args.data or task.data_dir
+    args.out = args.out or task.out_dir
     args.mode = "fast" if args.fast else "freeze-backbone" if args.freeze_backbone else "full"
     if args.epochs is None:
         args.epochs = 20 if args.fast else 4
@@ -112,6 +129,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error("--patience must be at least 1")
 
     if args.push_to_hub:
+        if args.task != "incident":
+            parser.error("--push-to-hub only has a model card for --task incident so far")
         if not args.repo or "/" not in args.repo:
             parser.error("--push-to-hub needs --repo <user>/<name>, e.g. SHIAli23/vigora-photo-classifier")
         if not os.environ.get("HF_TOKEN"):
@@ -128,6 +147,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 # ------------------------------------------------------------------- data
 
 
+def use_task(task: str) -> None:
+    """Point the class names used in this module at the classes of the task."""
+    global CLASSES, ID2LABEL, LABEL2ID, LABELS_BG
+    cls = task_settings(task).classes
+    CLASSES, ID2LABEL, LABEL2ID, LABELS_BG = cls.CLASSES, cls.ID2LABEL, cls.LABEL2ID, cls.LABELS_BG
+
+
 def load_data(data_dir: Path):
     from datasets import load_dataset
 
@@ -140,7 +166,43 @@ def load_data(data_dir: Path):
     return ds
 
 
-def make_transforms(processor):
+class RandomSquareCrop:
+    """A random square crop of the full-size photo, its side at least min_fraction of the shorter side.
+
+    Cropping before any resize keeps the pixels as they are, and a square crop
+    keeps the proportions when it is resized to the model's square input.
+    """
+
+    def __init__(self, min_fraction: float = 0.9):
+        self.min_fraction = min_fraction
+
+    def __call__(self, img):
+        import random
+
+        w, h = img.size
+        side = max(1, round(min(w, h) * random.uniform(self.min_fraction, 1.0)))
+        left = random.randint(0, w - side)
+        top = random.randint(0, h - side)
+        return img.crop((left, top, left + side, top + side))
+
+
+def center_square_crop(img):
+    """The largest square in the middle of the full-size photo."""
+    w, h = img.size
+    side = min(w, h)
+    left, top = (w - side) // 2, (h - side) // 2
+    return img.crop((left, top, left + side, top + side))
+
+
+def make_transforms(processor, task: str = "incident"):
+    """(train, eval) functions that turn a batch of PIL images into pixel_values.
+
+    incident: the usual augmentation (random resized crop, flip, color jitter).
+    origin: nothing that hides the traces a camera or a generator leaves in the
+    pixels - a crop of (almost) the whole photo is taken at full size and only
+    then resized, with a horizontal flip and no color changes; eval uses the
+    center square.
+    """
     from torchvision import transforms as T
 
     size = processor.size
@@ -148,23 +210,42 @@ def make_transforms(processor):
     width = size.get("width") or height
     normalize = T.Normalize(mean=processor.image_mean, std=processor.image_std)
 
-    train_tf = T.Compose(
-        [
-            T.RandomResizedCrop((height, width), scale=(0.6, 1.0)),
-            T.RandomHorizontalFlip(),
-            T.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.02),
-            T.ToTensor(),
-            normalize,
-        ]
-    )
-    eval_tf = T.Compose(
-        [
-            T.Resize(int(height / 0.875)),
-            T.CenterCrop((height, width)),
-            T.ToTensor(),
-            normalize,
-        ]
-    )
+    if task == "origin":
+        train_tf = T.Compose(
+            [
+                RandomSquareCrop(0.9),
+                T.Resize((height, width)),
+                T.RandomHorizontalFlip(),
+                T.ToTensor(),
+                normalize,
+            ]
+        )
+        eval_tf = T.Compose(
+            [
+                T.Lambda(center_square_crop),
+                T.Resize((height, width)),
+                T.ToTensor(),
+                normalize,
+            ]
+        )
+    else:
+        train_tf = T.Compose(
+            [
+                T.RandomResizedCrop((height, width), scale=(0.6, 1.0)),
+                T.RandomHorizontalFlip(),
+                T.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.02),
+                T.ToTensor(),
+                normalize,
+            ]
+        )
+        eval_tf = T.Compose(
+            [
+                T.Resize(int(height / 0.875)),
+                T.CenterCrop((height, width)),
+                T.ToTensor(),
+                normalize,
+            ]
+        )
 
     def apply(tf):
         def run(batch):
@@ -291,6 +372,11 @@ def time_steps(model, dataset, batch_size: int) -> tuple[float, float]:
     return times[-1], forward
 
 
+def task_flag(args) -> str:
+    """The --task option to repeat in the commands this script suggests."""
+    return "" if args.task == "incident" else f" --task {args.task}"
+
+
 def cpu_warning(args, model, train_ds, sizes: dict, batch_size: int, checkpoints: Path) -> str:
     """Warning with a time estimate before training on the CPU."""
     step, per_photo = time_steps(model, train_ds, batch_size)
@@ -307,11 +393,11 @@ def cpu_warning(args, model, train_ds, sizes: dict, batch_size: int, checkpoints
         f"  Estimated time: about {format_duration(total)} "
         f"({steps} steps: {args.epochs:g} epochs x {-(-sizes['train'] // batch_size)} batches of {batch_size}).",
         "  Faster on this computer:",
-        f"    python ml/train.py --fast   about {format_duration(fast)} for the image features (computed once,",
+        f"    python ml/train.py{task_flag(args)} --fast   about {format_duration(fast)} for the image features (computed once,",
         "                                then reused), plus seconds for training the last layer.",
     ]
     if args.mode == "full":
-        lines.append("    python ml/train.py --freeze-backbone   only the last layer learns, with augmentation.")
+        lines.append(f"    python ml/train.py{task_flag(args)} --freeze-backbone   only the last layer learns, with augmentation.")
     lines += [
         f"  Ctrl+C stops cleanly; the model after each finished epoch is kept in {checkpoints}",
         "!" * 70,
@@ -756,7 +842,7 @@ def run_trainer(args, model, processor, ds, sizes, batch_size: int, gpu: bool, s
                 control.should_training_stop = True
             return control
 
-    train_tf, eval_tf = make_transforms(processor)
+    train_tf, eval_tf = make_transforms(processor, args.task)
     train_ds = ds["train"].with_transform(train_tf)
     val_ds = ds["validation"].with_transform(eval_tf)
     test_ds = ds["test"].with_transform(eval_tf)
@@ -821,7 +907,7 @@ def run_fast(args, model, processor, ds, sizes, batch_size: int, device: str, st
     """
     import torch
 
-    _, eval_tf = make_transforms(processor)
+    _, eval_tf = make_transforms(processor, args.task)
     cache_dir = args.out / "features"
     key = cache_key(data_fingerprint(args.data), model_fingerprint(args.model, model, processor))
     model.to(device)
@@ -926,7 +1012,7 @@ def print_stopped(args) -> None:
         last = get_last_checkpoint(str(checkpoints)) if checkpoints.is_dir() else None
         if last:
             print(f"Last saved checkpoint (model after the last finished epoch): {last}")
-            print(f"  check it with: python ml/evaluate.py --model \"{last}\"")
+            print(f"  check it with: python ml/evaluate.py{task_flag(args)} --model \"{last}\"")
         else:
             print("No checkpoint was saved yet (one is saved at the end of every epoch).")
     print("=" * 60)
@@ -934,6 +1020,7 @@ def print_stopped(args) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    use_task(args.task)
 
     import torch
     from transformers import AutoImageProcessor, AutoModelForImageClassification, set_seed
@@ -944,7 +1031,7 @@ def main(argv: list[str] | None = None) -> int:
     batch_size = args.batch_size or (32 if gpu or args.mode == "fast" else 16)
     print(
         f"Device: {device_name} | mode: {args.mode} | model: {args.model} | epochs: {args.epochs:g} | "
-        f"lr: {args.lr:g} | batch: {batch_size}"
+        f"lr: {args.lr:g} | batch: {batch_size} | task: {args.task}"
     )
 
     ds = load_data(args.data)
@@ -1023,7 +1110,7 @@ def main(argv: list[str] | None = None) -> int:
     print("  reports: metrics.json, confusion_matrix.png, training_curve.png")
     if args.mode == "fast":
         print(f"  cached image features: {out / 'features'}")
-    print(f"Next: python ml/evaluate.py --model \"{out}\"")
+    print(f"Next: python ml/evaluate.py{task_flag(args)} --model \"{out}\"")
     print(f"Model: {link}" if link else "Model: not uploaded (add --push-to-hub --repo <user>/<name>)")
     print("=" * 60)
     return 0

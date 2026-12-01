@@ -11,10 +11,13 @@ At the end it prints a summary in Bulgarian, ready for the documentation and the
 presentation, including the limitations.
 
 Images are prepared exactly as during validation in train.py (resize + center
-crop), so the numbers match what the model saw while it was being chosen.
+crop; with --task origin a center square of the full-size photo), so the numbers
+match what the model saw while it was being chosen. --task origin evaluates the
+second model (real / ai / internet) from ml/outputs_origin on ml/data_origin.
 
 Usage:
-    python ml/evaluate.py [--model ml/outputs | sheniz/vigora-photo-classifier]
+    python ml/evaluate.py [--task incident | origin]
+                          [--model ml/outputs | sheniz/vigora-photo-classifier]
                           [--data ml/data] [--photos FOLDER] [--out ml/outputs]
                           [--skip-test]
 """
@@ -31,11 +34,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from classes import CLASSES, LABELS_BG
+from tasks import add_task_argument, task_settings
 
-ML_DIR = Path(__file__).resolve().parent
-DEFAULT_MODEL = ML_DIR / "outputs"
-DEFAULT_DATA = ML_DIR / "data"
-DEFAULT_OUT = ML_DIR / "outputs"
+TASK = "incident"  # set by use_task()
 PHOTO_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 BATCH_SIZE = 32
 SPEED_PHOTOS = 30  # photos timed one by one, after a short warm-up
@@ -44,12 +45,24 @@ N_EXAMPLES = 3
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Evaluate the photo classifier.")
-    parser.add_argument("--model", default=str(DEFAULT_MODEL), help="local folder or Hugging Face model id")
-    parser.add_argument("--data", type=Path, default=DEFAULT_DATA, help="dataset folder (uses <data>/test)")
+    add_task_argument(parser)
+    parser.add_argument(
+        "--model", help="local folder or Hugging Face model id (default ml/outputs; ml/outputs_origin with --task origin)"
+    )
+    parser.add_argument(
+        "--data", type=Path, help="dataset folder, uses <data>/test (default ml/data; ml/data_origin with --task origin)"
+    )
     parser.add_argument("--photos", type=Path, help="also classify every photo in this folder")
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="where results.json goes (default ml/outputs)")
+    parser.add_argument(
+        "--out", type=Path, help="where results.json goes (default ml/outputs; ml/outputs_origin with --task origin)"
+    )
     parser.add_argument("--skip-test", action="store_true", help="don't run on the test split")
     args = parser.parse_args(argv)
+
+    task = task_settings(args.task)
+    args.model = args.model or str(task.out_dir)
+    args.data = args.data or task.data_dir
+    args.out = args.out or task.out_dir
 
     test_dir = args.data / "test"
     if args.skip_test and not args.photos:
@@ -67,6 +80,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 # ------------------------------------------------------------- model + data
 
 
+def use_task(task: str) -> None:
+    """Point the class names used in this module at the classes of the task."""
+    global TASK, CLASSES, LABELS_BG
+    cls = task_settings(task).classes
+    TASK, CLASSES, LABELS_BG = task, cls.CLASSES, cls.LABELS_BG
+
+
 def load_model(model_id: str):
     """Load model + processor; return them with the index map model -> CLASSES."""
     from transformers import AutoImageProcessor, AutoModelForImageClassification
@@ -75,7 +95,7 @@ def load_model(model_id: str):
     processor = AutoImageProcessor.from_pretrained(model_id)
     names = [model.config.id2label[i] for i in range(model.config.num_labels)]
     if sorted(names) != sorted(CLASSES):
-        raise SystemExit(f"Model classes {names} don't match classes.py {CLASSES}")
+        raise SystemExit(f"Model classes {names} don't match {CLASSES} of --task {TASK}")
     order = [names.index(c) for c in CLASSES]  # column of each class in the model output
     model.eval()
     return model, processor, order
@@ -94,13 +114,13 @@ def list_test_split(test_dir: Path) -> tuple[list[Path], list[int]]:
     return files, labels
 
 
-def make_preprocess(processor):
-    """Same resize + center crop + normalisation as validation in train.py."""
+def make_preprocess(processor, task: str = "incident"):
+    """Same resize + center crop + normalisation as validation in train.py for the task."""
     from PIL import Image, ImageOps
 
     from train import make_transforms
 
-    _, eval_batch = make_transforms(processor)
+    _, eval_batch = make_transforms(processor, task)
 
     def preprocess(paths: list[Path]):
         import torch
@@ -360,6 +380,9 @@ def summary_bg(results: dict) -> str:
             "- напълно достатъчно, защото сигналите идват един по един."
         )
 
+    if TASK != "incident":
+        lines += ["", "Ограничения:", *task_settings(TASK).classes.LIMITATIONS_BG, "=" * 70]
+        return "\n".join(lines)
     lines += [
         "",
         "Ограничения:",
@@ -384,12 +407,13 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     args = parse_args(argv)
+    use_task(args.task)
 
     import torch
 
     print(f"Loading model {args.model} ...")
     model, processor, order = load_model(args.model)
-    preprocess = make_preprocess(processor)
+    preprocess = make_preprocess(processor, args.task)
     gpu = torch.cuda.is_available()
     device = "cuda" if gpu else "cpu"
 

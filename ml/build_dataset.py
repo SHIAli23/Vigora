@@ -32,8 +32,12 @@ How each source is read (checked against the real data):
     images, which are read from the archive the script points to, downloaded
     with datasets.DownloadManager.
 
+With --task origin (real / ai / internet, origin_classes.py) only our own
+photos from ml/extra_origin/<class>/ are used for now and the dataset is
+written to ml/data_origin.
+
 Usage:
-    python ml/build_dataset.py [--per-class 1200] [--seed 42] [--out ml/data]
+    python ml/build_dataset.py [--task incident | origin] [--per-class 1200] [--seed 42] [--out ml/data]
                                [--skip-download]
 """
 
@@ -56,10 +60,10 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from classes import CLASSES
+from tasks import add_task_argument, task_settings
 
 ML_DIR = Path(__file__).resolve().parent
-EXTRA_DIR = ML_DIR / "extra"
-DEFAULT_OUT = ML_DIR / "data"
+EXTRA_DIR = ML_DIR / "extra"  # set by use_task()
 
 SPLITS = ("train", "val", "test")
 VAL_FRACTION = 0.1
@@ -111,9 +115,17 @@ def hf_link(repo: str) -> str:
     return f"https://huggingface.co/datasets/{repo}"
 
 
+def use_task(task: str) -> None:
+    """Point the class list and the own-photos folder of this module at the task."""
+    global CLASSES, EXTRA_DIR
+    settings = task_settings(task)
+    CLASSES, EXTRA_DIR = settings.classes.CLASSES, settings.extra_dir
+
+
 def make_sources() -> dict[str, Source]:
+    own = EXTRA_DIR.relative_to(ML_DIR.parent).as_posix() if EXTRA_DIR.is_relative_to(ML_DIR.parent) else str(EXTRA_DIR)
     return {
-        OWN: Source(OWN, "Our own photos (ml/extra)", "ml/extra/<class>/", license="own photos"),
+        OWN: Source(OWN, f"Our own photos ({own})", f"{own}/<class>/", license="own photos"),
         "firesmoke": Source("firesmoke", FIRESMOKE_REPO, hf_link(FIRESMOKE_REPO)),
         "traffic": Source("traffic", TRAFFIC_REPO, hf_link(TRAFFIC_REPO)),
         "imagenette": Source(
@@ -413,9 +425,10 @@ def collect(args: argparse.Namespace, sources: dict[str, Source]) -> UniquePool:
     print("  " + ", ".join(f"{c}: {own_counts[c]}" for c in CLASSES))
     sources[OWN].status = "ok"
 
-    if args.skip_download:
+    if args.skip_download or not task_settings(args.task).downloads:
+        why = "--skip-download" if args.skip_download else f"no public datasets for --task {args.task} yet"
         for key in ("firesmoke", "traffic", "imagenette"):
-            sources[key].status = "skipped (--skip-download)"
+            sources[key].status = f"skipped ({why})"
         return pool
 
     room = {c: max(0, args.per_class - own_counts[c]) for c in CLASSES}
@@ -510,11 +523,19 @@ def print_table(headers: list[str], rows: list[list]) -> None:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build the photo classifier dataset.")
+    add_task_argument(parser)
     parser.add_argument("--per-class", type=int, default=1200, help="max images per class (default 1200)")
     parser.add_argument("--seed", type=int, default=42, help="random seed (default 42)")
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output folder (default ml/data)")
-    parser.add_argument("--skip-download", action="store_true", help="use only our own photos from ml/extra")
+    parser.add_argument(
+        "--out", type=Path, help="output folder (default ml/data; ml/data_origin with --task origin)"
+    )
+    parser.add_argument(
+        "--skip-download",
+        action="store_true",
+        help="use only our own photos from ml/extra (ml/extra_origin with --task origin)",
+    )
     args = parser.parse_args(argv)
+    args.out = args.out or task_settings(args.task).data_dir
     if args.per_class < 1:
         parser.error("--per-class must be at least 1")
     return args
@@ -522,6 +543,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    use_task(args.task)
     sources = make_sources()
 
     pool = collect(args, sources)
@@ -588,7 +610,7 @@ def main(argv: list[str] | None = None) -> int:
     warnings += [
         f"class '{c}' has only {stats['classes'][c]} images (target {args.per_class})"
         for c in CLASSES
-        if 0 < stats["classes"][c] < args.per_class and not args.skip_download
+        if 0 < stats["classes"][c] < args.per_class and not args.skip_download and task_settings(args.task).downloads
     ]
     for w in warnings:
         print(f"WARNING: {w}")
