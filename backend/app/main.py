@@ -8,14 +8,17 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.database import Base, SessionLocal, engine
-from app.routers import auth, incidents, meta, push, reports, teams, witness, ws
+from app.routers import auth, guide, incidents, meta, push, reports, teams, witness, ws
 from app.seed import seed_demo_data
+from app.services import guide as guide_service
 from app.services import photo_model, photo_origin
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Create all database tables and the demo data when the server starts."""
+    # Load and check the situation guide's list first: a broken file stops the start with a clear error.
+    guide_service.guide()
     Base.metadata.create_all(bind=engine)
     if settings.seed_demo_data:
         with SessionLocal() as db:
@@ -40,6 +43,7 @@ app.include_router(incidents.router)
 app.include_router(teams.router)
 app.include_router(meta.router)
 app.include_router(witness.router)
+app.include_router(guide.router)
 app.include_router(push.router)
 app.include_router(ws.router)
 

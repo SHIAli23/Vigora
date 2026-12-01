@@ -23,7 +23,7 @@ from app.models import CITIZEN, Report, User
 from app.realtime import manager
 from app.rules import INCIDENT_TYPES, get_type
 from app.services.geo import is_valid_point
-from app.services import photo_model, photo_origin
+from app.services import guide_questions, photo_model, photo_origin
 from app.services.incidents import STATUS_LABELS, add_event, iso, submit_report
 from app.services.photo_analysis import analyze_photo
 from app.services.photos import known_hashes, record_photo_check, save_photo
@@ -72,6 +72,8 @@ async def send_report(
     report, incident, is_new = submit_report(
         db, user, type, lat, lng, description, people_affected, photo_name, now
     )
+    # The situation guide: the steps go back to the citizen at once.
+    guide_result = guide_questions.run_rules(db, incident, report.id, now)
     requests = []
     if is_new:
         witnesses = find_witnesses(incident, manager.locations.fresh(now), {user.id})
@@ -99,6 +101,7 @@ async def send_report(
         "witnesses_asked": len(requests),
         "status": incident.status,
         "status_label": STATUS_LABELS[incident.status],
+        "guide": guide_questions.citizen_guide_view(guide_result),
     }
 
 
