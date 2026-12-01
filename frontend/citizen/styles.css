@@ -1334,3 +1334,75 @@ body[data-app="citizen"]::after {
   margin: 8px 0 22px;
   color: var(--ink-soft);
 }
+
+/* Situation guide: the steps after sending, and questions from 112. */
+.guide-card {
+  margin: -8px 0 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.guide-card-title {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.guide-steps-list {
+  margin: 0;
+  padding-left: 22px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.guide-steps-list li + li {
+  margin-top: 6px;
+}
+
+.guide-note {
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.guide-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.guide-done {
+  text-align: center;
+}
+
+.guide-done-text {
+  margin: 8px 0 18px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.report-question {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.report-question p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.report-question-from {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.report-question .btn {
+  min-height: 44px;
+}

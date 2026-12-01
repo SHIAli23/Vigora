@@ -54,3 +54,18 @@ class PushSubscriptionIn(BaseModel):
 
 class PushUnsubscribeIn(BaseModel):
     endpoint: str = Field(min_length=1, max_length=1000)
+
+
+class GuideAskIn(BaseModel):
+    """The operator sends one follow-up question from the guide's list."""
+
+    key: str = Field(min_length=1, max_length=50)
+    # Which report's sender gets the question; the newest report when left out.
+    report_id: int | None = None
+
+
+class GuideAnswerIn(BaseModel):
+    """The citizen's answer to a follow-up question."""
+
+    answer: str = Field(min_length=1, max_length=20)
+    text: str = Field("", max_length=200)

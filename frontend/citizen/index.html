@@ -283,7 +283,38 @@
       </div>
       <h2 id="sent-title" class="sheet-title">Сигналът е изпратен</h2>
       <p id="sent-text" class="sent-text"></p>
+      <section id="sent-guide" class="guide-card hidden" aria-labelledby="sent-guide-title">
+        <h3 id="sent-guide-title" class="guide-card-title">Какво да направите сега</h3>
+        <ol id="sent-steps" class="guide-steps-list"></ol>
+        <p class="guide-note">Общи насоки. Следвайте указанията на 112.</p>
+      </section>
       <button type="button" class="btn btn-primary btn-block" data-close>Добре</button>
+    </div>
+  </dialog>
+
+  <dialog id="guide-sheet" class="sheet sheet-small" aria-labelledby="guide-question-text">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <p class="question-where">Въпрос от 112</p>
+        <button type="button" class="sheet-close" data-close aria-label="Затвори">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <div id="guide-ask">
+        <h2 id="guide-question-text" class="question-text"></h2>
+        <div id="guide-answers" class="guide-answers"></div>
+        <div class="field">
+          <label for="guide-text">Нещо кратко да добавите? <span class="hint">— по желание</span></label>
+          <input id="guide-text" maxlength="200" autocomplete="off">
+        </div>
+        <p id="guide-error" class="error-text hidden" role="alert"></p>
+      </div>
+
+      <div id="guide-done" class="guide-done hidden" role="status">
+        <p class="guide-done-text">Благодарим, 112 вижда отговора.</p>
+        <button type="button" class="btn btn-primary btn-block" data-close>Добре</button>
+      </div>
     </div>
   </dialog>
 

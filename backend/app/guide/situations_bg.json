@@ -1,0 +1,480 @@
+{
+  "version": 1,
+  "about": "Situation guide: short steps for the citizen and follow-up questions for the 112 operator. Keywords are lower-case word stems: a stem matches the start of a word; end it with a space to match only the whole word. Questions and flags are written once and used by key in the situations.",
+  "max_steps": 6,
+  "always_steps": ["Следвайте указанията на 112."],
+  "answers": {
+    "yes": "да",
+    "no": "не",
+    "unknown": "не знам"
+  },
+  "questions": {
+    "breathing": {
+      "text": "Човекът диша ли?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"no": ["не диш", "спря да диш", "не може да диш"]}
+    },
+    "conscious": {
+      "text": "Човекът в съзнание ли е?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"no": ["в безсъзнание", "безсъзнан", "не реагира", "не отговаря", "загуби съзнание", "изгуби съзнание", "припадн"]}
+    },
+    "breathing_hard": {
+      "text": "Трудно ли диша?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"yes": ["трудно диш", "задъхва", "задушава", "не му стига въздух", "не й стига въздух"]}
+    },
+    "bleeding_heavy": {
+      "text": "Кърви ли силно?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"yes": ["кърви силно", "силно кърви", "много кръв", "шурти"]}
+    },
+    "head_injury": {
+      "text": "Удари ли си главата?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"yes": ["удари главата", "удари си главата", "удари се в главата", "удар в главата"]}
+    },
+    "can_move": {
+      "text": "Може ли да движи ръцете и краката си?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"no": ["не може да мърда", "не може да движи", "не си усеща краката"]}
+    },
+    "seizure_still": {
+      "text": "Гърчът продължава ли още?",
+      "options": ["yes", "no", "unknown"]
+    },
+    "burn_large": {
+      "text": "Изгореното място по-голямо ли е от дланта?",
+      "options": ["yes", "no", "unknown"]
+    },
+    "substance_known": {
+      "text": "Знаете ли какво е погълнал или вдишал човекът?",
+      "options": ["yes", "no"]
+    },
+    "people_inside": {
+      "text": "Има ли хора вътре?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"yes": ["хора вътре", "има хора", "деца вътре", "дете вътре", "останаха вътре", "остана вътре"]}
+    },
+    "people_inside_car": {
+      "text": "Има ли хора в колата?",
+      "options": ["yes", "no", "unknown"]
+    },
+    "fire_spreading": {
+      "text": "Огънят или димът разпространява ли се?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"yes": ["разпростран", "обхвана", "плъзна"]}
+    },
+    "people_feel_sick": {
+      "text": "Някой чувства ли се зле?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"yes": ["повръща", "свят ми се вие", "вие ми се свят", "главоболие", "прилоша"]}
+    },
+    "injured": {
+      "text": "Има ли ранени?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"yes": ["ранен", "ранени", "пострада", "кърви"]}
+    },
+    "trapped": {
+      "text": "Има ли затиснати или заклещени хора?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"yes": ["затиснат", "заклещ", "не може да излезе", "не могат да излязат"]}
+    },
+    "fuel_leak": {
+      "text": "Изтича ли гориво или излиза ли дим от колата?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"yes": ["изтича гориво", "тече гориво", "мирише на бензин", "пуши ", "дим"]}
+    },
+    "attacker_present": {
+      "text": "Нападателят още ли е наблизо?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"yes": ["още е тук", "все още е тук", "още е наблизо", "чака отвън", "още е вътре"], "no": ["избяга", "избягаха", "отиде си", "си тръгна"]}
+    },
+    "weapon": {
+      "text": "Видяхте ли оръжие?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"yes": ["нож", "пистолет", "оръжие", "въоръж", "бухалк", "стреля"]}
+    },
+    "safe_now": {
+      "text": "На безопасно място ли сте?",
+      "options": ["yes", "no", "unknown"],
+      "known_from_text": {"no": ["не мога да изляза", "в капан", "страх ме е", "заключен съм", "заключена съм"]}
+    },
+    "object_touched": {
+      "text": "Някой докосвал ли е предмета?",
+      "options": ["yes", "no", "unknown"]
+    },
+    "people_near": {
+      "text": "Има ли хора близо до предмета?",
+      "options": ["yes", "no", "unknown"]
+    }
+  },
+  "flags": {
+    "not_breathing": {"label": "Възможно не диша", "question": "breathing", "answer": "no"},
+    "unconscious": {"label": "Възможно в безсъзнание", "question": "conscious", "answer": "no"},
+    "breathing_hard": {"label": "Трудно диша", "question": "breathing_hard", "answer": "yes"},
+    "heavy_bleeding": {"label": "Силно кървене", "question": "bleeding_heavy", "answer": "yes"},
+    "head_injury": {"label": "Удар в главата", "question": "head_injury", "answer": "yes"},
+    "cannot_move": {"label": "Не може да движи ръцете или краката", "question": "can_move", "answer": "no"},
+    "still_seizing": {"label": "Гърчът продължава", "question": "seizure_still", "answer": "yes"},
+    "large_burn": {"label": "Голямо изгаряне", "question": "burn_large", "answer": "yes"},
+    "people_inside": {"label": "Възможно има хора вътре", "question": "people_inside", "answer": "yes"},
+    "people_in_car": {"label": "Хора в горящата кола", "question": "people_inside_car", "answer": "yes"},
+    "fire_spreading": {"label": "Огънят се разпространява", "question": "fire_spreading", "answer": "yes"},
+    "people_sick": {"label": "Хора с оплаквания", "question": "people_feel_sick", "answer": "yes"},
+    "injured": {"label": "Има ранени", "question": "injured", "answer": "yes"},
+    "trapped": {"label": "Затиснати хора", "question": "trapped", "answer": "yes"},
+    "fuel_leak": {"label": "Гориво или дим от колата", "question": "fuel_leak", "answer": "yes"},
+    "attacker_present": {"label": "Нападателят е наблизо", "question": "attacker_present", "answer": "yes"},
+    "weapon": {"label": "Възможно има оръжие", "question": "weapon", "answer": "yes"},
+    "not_safe": {"label": "Подателят не е на безопасно място", "question": "safe_now", "answer": "no"},
+    "object_touched": {"label": "Предметът е докосван", "question": "object_touched", "answer": "yes"},
+    "people_near_object": {"label": "Хора близо до предмета", "question": "people_near", "answer": "yes"}
+  },
+  "situations": [
+    {
+      "key": "not_breathing",
+      "title": "Човек не диша",
+      "incident_types": ["medical"],
+      "steps": [
+        "Не оставяйте човека сам.",
+        "Останете на телефона: операторът на 112 ще ви каже стъпка по стъпка какво да правите.",
+        "Ако наблизо има дефибрилатор (AED), помолете някого да го донесе.",
+        "Отворете вратата или изпратете някого да посрещне линейката."
+      ],
+      "questions": ["breathing", "conscious"],
+      "flags": ["not_breathing", "unconscious"],
+      "keywords": ["не диш", "спря да диш", "не може да диш", "не поема въздух", "посиня", "задави"],
+      "source": "TODO: провери (Български Червен кръст, първа помощ)"
+    },
+    {
+      "key": "unconscious",
+      "title": "Човек в безсъзнание",
+      "incident_types": ["medical"],
+      "steps": [
+        "Останете при човека, не го местете, освен ако има опасност.",
+        "Проверете дали диша и кажете на 112.",
+        "Ако диша, обърнете го на една страна, ако можете да го направите безопасно.",
+        "Не му давайте храна, вода или лекарства."
+      ],
+      "questions": ["breathing", "conscious", "head_injury"],
+      "flags": ["not_breathing", "unconscious", "head_injury"],
+      "keywords": ["в безсъзнание", "безсъзнан", "припадн", "не реагира", "не отговаря", "загуби съзнание", "изгуби съзнание", "не се събужда", "лежи на земята", "лежи на пода"],
+      "source": "TODO: провери (Български Червен кръст, първа помощ)"
+    },
+    {
+      "key": "heavy_bleeding",
+      "title": "Силно кървене",
+      "incident_types": ["medical", "violence", "accident"],
+      "steps": [
+        "Натиснете силно раната с чиста кърпа или дреха.",
+        "Не махайте кърпата; ако прокърви, сложете още една отгоре и продължете да натискате.",
+        "Нека човекът легне и стои спокойно.",
+        "Ако имате ръкавици, сложете ги."
+      ],
+      "questions": ["bleeding_heavy", "conscious"],
+      "flags": ["heavy_bleeding", "unconscious"],
+      "keywords": ["кърви", "кървене", "кръв", "прорязан", "прерязан", "порязан", "намушк", "рана"],
+      "source": "TODO: провери (Български Червен кръст, първа помощ)"
+    },
+    {
+      "key": "chest_pain",
+      "title": "Болка в гърдите",
+      "incident_types": ["medical"],
+      "steps": [
+        "Нека човекът седне удобно и почива, без да ходи.",
+        "Разхлабете стегнатите дрехи.",
+        "Не му давайте храна или напитки.",
+        "Не го оставяйте сам."
+      ],
+      "questions": ["conscious", "breathing_hard"],
+      "flags": ["unconscious", "breathing_hard"],
+      "keywords": ["болка в гърд", "боли го в гърд", "боли я в гърд", "гърдите", "гърди ", "сърце", "сърдеч", "инфаркт", "стяга"],
+      "source": "TODO: провери (Български Червен кръст, първа помощ)"
+    },
+    {
+      "key": "seizure",
+      "title": "Гърч",
+      "incident_types": ["medical"],
+      "steps": [
+        "Махнете твърдите и остри предмети около човека.",
+        "Не го дръжте и не слагайте нищо в устата му.",
+        "Сложете нещо меко под главата му.",
+        "Когато гърчът спре, обърнете го внимателно на една страна."
+      ],
+      "questions": ["seizure_still", "breathing"],
+      "flags": ["still_seizing", "not_breathing"],
+      "keywords": ["гърч", "конвулс", "епилеп", "тресе се", "трепери целия", "пяна"],
+      "source": "TODO: провери (Български Червен кръст, първа помощ)"
+    },
+    {
+      "key": "fall_injury",
+      "title": "Падане или нараняване",
+      "incident_types": ["medical", "accident", "other"],
+      "steps": [
+        "Не местете човека, ако го боли гърбът или вратът или е ударил главата.",
+        "Завийте го с дреха или одеяло, за да не изстине.",
+        "Не му давайте храна или напитки.",
+        "Кажете на 112, ако състоянието му се промени."
+      ],
+      "questions": ["head_injury", "can_move", "conscious"],
+      "flags": ["head_injury", "cannot_move", "unconscious"],
+      "keywords": ["падна", "паднал", "падане", "счуп", "изкълч", "удари се", "удари главата", "удари си главата", "нарани", "травм"],
+      "source": "TODO: провери (Български Червен кръст, първа помощ)"
+    },
+    {
+      "key": "burn",
+      "title": "Изгаряне",
+      "incident_types": ["medical", "fire"],
+      "steps": [
+        "Охладете изгореното място под хладка течаща вода около 20 минути.",
+        "Махнете пръстени, часовник и дрехи около мястото, ако не са залепнали.",
+        "Не слагайте масло, паста за зъби или лед.",
+        "Покрийте мястото леко с чиста кърпа или найлоново фолио."
+      ],
+      "questions": ["burn_large", "conscious"],
+      "flags": ["large_burn", "unconscious"],
+      "keywords": ["изгор", "изгар", "обгор", "попари", "опари", "изгаря"],
+      "source": "TODO: провери (Български Червен кръст, първа помощ)"
+    },
+    {
+      "key": "poisoning",
+      "title": "Отравяне",
+      "incident_types": ["medical"],
+      "steps": [
+        "Не предизвиквайте повръщане.",
+        "Запазете опаковката или остатъка, за да го покажете на екипа.",
+        "Ако има газ или пари, излезте на чист въздух.",
+        "Не давайте нищо за пиене, освен ако 112 не ви каже."
+      ],
+      "questions": ["substance_known", "conscious", "breathing"],
+      "flags": ["unconscious", "not_breathing"],
+      "keywords": ["отрав", "погълна", "глътна", "изпи ", "хапчета", "таблетки", "препарат", "предозир", "въглероден", "гъби"],
+      "source": "TODO: провери (Национален токсикологичен център / Български Червен кръст)"
+    },
+    {
+      "key": "gas_smell",
+      "title": "Мирис на газ",
+      "incident_types": ["fire", "other", "medical"],
+      "steps": [
+        "Не палете огън и не включвайте или изключвайте ток и уреди.",
+        "Отворете прозорците, ако е безопасно.",
+        "Излезте навън и не звънете на звънци.",
+        "Обадете се отново от безопасно място навън, ако трябва."
+      ],
+      "questions": ["safe_now", "people_inside", "people_feel_sick"],
+      "flags": ["not_safe", "people_inside", "people_sick"],
+      "keywords": ["газ", "мирише на газ", "мирис на газ", "газова", "бутилк", "пропан"],
+      "source": "TODO: провери (ГДПБЗН, действия при изтичане на газ)"
+    },
+    {
+      "key": "building_fire",
+      "title": "Пожар в сграда",
+      "incident_types": ["fire"],
+      "steps": [
+        "Излезте от сградата, не ползвайте асансьора.",
+        "Затваряйте вратите след себе си.",
+        "Ако има дим, движете се ниско до пода.",
+        "Не се връщайте вътре за вещи или животни."
+      ],
+      "questions": ["people_inside", "safe_now", "fire_spreading"],
+      "flags": ["people_inside", "not_safe", "fire_spreading"],
+      "keywords": ["апартамент", "сграда", "сградата", "къща", "блок", "вход ", "входа", "етаж", "кухня", "мазе", "таван", "жилище", "стая", "офис", "магазин", "училище"],
+      "source": "TODO: провери (ГДПБЗН, съвети при пожар)"
+    },
+    {
+      "key": "building_smoke",
+      "title": "Дим в сграда",
+      "incident_types": ["fire"],
+      "steps": [
+        "Излезте от задименото място, не ползвайте асансьора.",
+        "Ако коридорът е пълен с дим, останете в стаята, затворете вратата и запушете процепите с мокри кърпи.",
+        "Покажете се на прозореца и кажете на 112 къде точно сте.",
+        "Движете се ниско до пода, където има по-малко дим."
+      ],
+      "questions": ["people_inside", "safe_now"],
+      "flags": ["people_inside", "not_safe"],
+      "keywords": ["дим", "пушек", "задимен", "мирише на изгоряло", "мирис на изгоряло"],
+      "source": "TODO: провери (ГДПБЗН, съвети при пожар)"
+    },
+    {
+      "key": "car_fire",
+      "title": "Горяща кола",
+      "incident_types": ["fire"],
+      "steps": [
+        "Отдалечете се поне на 30 метра от колата.",
+        "Не отваряйте капака и не се опитвайте да гасите голям огън.",
+        "Не се връщайте за вещи.",
+        "Предупредете другите коли и хората наоколо, ако е безопасно."
+      ],
+      "questions": ["people_inside_car", "safe_now"],
+      "flags": ["people_in_car", "not_safe"],
+      "keywords": ["кола", "колата", "автомобил", "камион", "бус", "автобус", "мотор", "паркинг"],
+      "source": "TODO: провери (ГДПБЗН)"
+    },
+    {
+      "key": "road_accident",
+      "title": "Пътна катастрофа",
+      "incident_types": ["accident"],
+      "steps": [
+        "Спрете на безопасно място и включете аварийните светлини.",
+        "Пазете се от движещите се коли.",
+        "Не местете ранените, освен ако има пожар или друга опасност.",
+        "Не се приближавайте, ако изтича гориво или има дим."
+      ],
+      "questions": ["injured", "trapped", "fuel_leak", "safe_now"],
+      "flags": ["injured", "trapped", "fuel_leak", "not_safe"],
+      "keywords": ["катастроф", "блъсна", "блъснат", "сблъс", "удари ", "удариха", "прегази", "обърна", "кола", "колата", "автомобил", "мотор", "пешеход", "велосипед", "камион"],
+      "source": "TODO: провери (МВР / 112, поведение при ПТП)"
+    },
+    {
+      "key": "people_trapped",
+      "title": "Затиснати или заклещени хора",
+      "incident_types": ["accident", "fire", "other"],
+      "steps": [
+        "Не се опитвайте да ги вадите сами, ако това е опасно за вас.",
+        "Говорете с тях и ги успокоявайте.",
+        "Кажете на 112 колко души са и къде точно са."
+      ],
+      "questions": ["trapped", "injured", "safe_now"],
+      "flags": ["trapped", "injured", "not_safe"],
+      "keywords": ["затиснат", "заклещ", "не може да излезе", "не могат да излязат", "в капан", "заседна", "асансьор", "срути", "срутва"],
+      "source": "TODO: провери (ГДПБЗН)"
+    },
+    {
+      "key": "violence_now",
+      "title": "Насилие в момента",
+      "incident_types": ["violence"],
+      "steps": [
+        "Не се намесвайте и не се доближавайте до нападателя.",
+        "Отидете на безопасно място.",
+        "Запомнете как изглежда и накъде отиде.",
+        "Ако е безопасно, останете на телефона с 112."
+      ],
+      "questions": ["attacker_present", "weapon", "injured", "safe_now"],
+      "flags": ["attacker_present", "weapon", "injured", "not_safe"],
+      "keywords": ["бият", "бие ", "бие се", "сбиване", "бой ", "нападна", "напада", "удря", "рита", "грабеж", "обир", "обират", "насилие", "дърпа", "крещи", "заплашва"],
+      "source": "TODO: провери (МВР)"
+    },
+    {
+      "key": "attacker_nearby",
+      "title": "Нападателят е наблизо",
+      "incident_types": ["violence"],
+      "steps": [
+        "Не се доближавайте до нападателя.",
+        "Скрийте се или се отдалечете; ако сте вътре, заключете вратата.",
+        "Изключете звука на телефона.",
+        "Кажете на 112 къде е нападателят и има ли оръжие."
+      ],
+      "questions": ["attacker_present", "weapon", "safe_now"],
+      "flags": ["attacker_present", "weapon", "not_safe"],
+      "keywords": ["още е тук", "все още е тук", "наблизо е", "чака отвън", "дебне", "нож", "пистолет", "оръжие", "въоръж", "стреля"],
+      "source": "TODO: провери (МВР)"
+    },
+    {
+      "key": "suspicious_object",
+      "title": "Подозрителен предмет",
+      "incident_types": ["suspicious", "other"],
+      "steps": [
+        "Не докосвайте и не местете предмета.",
+        "Отдалечете се и дръжте другите далеч от него.",
+        "Не ползвайте телефона точно до предмета.",
+        "Запомнете как изглежда и откога е там."
+      ],
+      "questions": ["object_touched", "people_near"],
+      "flags": ["object_touched", "people_near_object"],
+      "keywords": ["чанта", "раница", "пакет", "куфар", "предмет", "кутия", "бомба", "взрив", "жици", "изоставен"],
+      "source": "TODO: провери (МВР)"
+    },
+    {
+      "key": "medical_general",
+      "title": "Медицински случай",
+      "incident_types": ["medical"],
+      "fallback": true,
+      "steps": [
+        "Останете при човека, ако е безопасно.",
+        "Не му давайте храна, напитки или лекарства.",
+        "Кажете на 112 дали е в съзнание и дали диша."
+      ],
+      "questions": ["conscious", "breathing"],
+      "flags": ["unconscious", "not_breathing"],
+      "keywords": [],
+      "source": "TODO: провери (Български Червен кръст, първа помощ)"
+    },
+    {
+      "key": "fire_general",
+      "title": "Пожар",
+      "incident_types": ["fire"],
+      "fallback": true,
+      "steps": [
+        "Отдалечете се от огъня и дима.",
+        "Не се опитвайте да гасите голям огън сами.",
+        "Предупредете хората наоколо."
+      ],
+      "questions": ["people_inside", "safe_now"],
+      "flags": ["people_inside", "not_safe"],
+      "keywords": [],
+      "source": "TODO: провери (ГДПБЗН, съвети при пожар)"
+    },
+    {
+      "key": "violence_general",
+      "title": "Грабеж или насилие",
+      "incident_types": ["violence"],
+      "fallback": true,
+      "steps": [
+        "Отидете на безопасно място.",
+        "Не се намесвайте и не се доближавайте.",
+        "Запомнете какво видяхте и накъде отидоха."
+      ],
+      "questions": ["injured", "safe_now"],
+      "flags": ["injured", "not_safe"],
+      "keywords": [],
+      "source": "TODO: провери (МВР)"
+    },
+    {
+      "key": "accident_general",
+      "title": "Катастрофа",
+      "incident_types": ["accident"],
+      "fallback": true,
+      "steps": [
+        "Пазете се от движещите се коли.",
+        "Не местете ранените, освен ако има опасност.",
+        "Кажете на 112 колко коли и колко ранени има."
+      ],
+      "questions": ["injured", "trapped"],
+      "flags": ["injured", "trapped"],
+      "keywords": [],
+      "source": "TODO: провери (МВР / 112, поведение при ПТП)"
+    },
+    {
+      "key": "suspicious_general",
+      "title": "Подозрителна ситуация",
+      "incident_types": ["suspicious"],
+      "fallback": true,
+      "steps": [
+        "Не се доближавайте и не докосвайте нищо.",
+        "Отдалечете се на безопасно място.",
+        "Запомнете какво видяхте и кога."
+      ],
+      "questions": ["safe_now", "people_near"],
+      "flags": ["not_safe", "people_near_object"],
+      "keywords": [],
+      "source": "TODO: провери (МВР)"
+    },
+    {
+      "key": "other_general",
+      "title": "Друг случай",
+      "incident_types": ["other"],
+      "fallback": true,
+      "steps": [
+        "Отдалечете се от опасността.",
+        "Предупредете хората наоколо, ако е безопасно.",
+        "Кажете на 112 какво точно виждате."
+      ],
+      "questions": ["injured", "safe_now"],
+      "flags": ["injured", "not_safe"],
+      "keywords": [],
+      "source": "TODO: провери (112)"
+    }
+  ]
+}

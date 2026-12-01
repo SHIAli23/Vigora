@@ -211,6 +211,47 @@ class PhotoOrigin(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class GuideAnalysis(Base):
+    """One analysis of an incident by the situation guide (see services/guide).
+
+    situations is a JSON list of situation keys; facts is a JSON object question key -> answer
+    key. Steps, flags and open questions are worked out from these, the citizen's answers
+    (GuideQuestion) and the fixed list.
+    """
+
+    __tablename__ = "guide_analyses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id"), index=True)
+    report_id: Mapped[int | None] = mapped_column(ForeignKey("reports.id"), nullable=True)
+    source: Mapped[str] = mapped_column(String(10))  # rules or model
+    situations: Mapped[str] = mapped_column(Text, default="[]")
+    facts: Mapped[str] = mapped_column(Text, default="{}")
+    # Question keys that still need an answer (JSON list); for the model, the ones it picked.
+    missing_questions: Mapped[str] = mapped_column(Text, default="[]")
+    summary: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class GuideQuestion(Base):
+    """A follow-up question the operator sent to the person who reported, and the answer."""
+
+    __tablename__ = "guide_questions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id"), index=True)
+    report_id: Mapped[int] = mapped_column(ForeignKey("reports.id"), index=True)
+    key: Mapped[str] = mapped_column(String(50))  # question key in the list
+    text: Mapped[str] = mapped_column(String(300))  # the question as sent
+    asked_by: Mapped[int] = mapped_column(ForeignKey("users.id"))  # the operator
+    asked_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    answer: Mapped[str | None] = mapped_column(String(20), nullable=True)  # option key
+    answer_text: Mapped[str] = mapped_column(String(200), default="")
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    report: Mapped["Report"] = relationship()
+
+
 class IncidentEvent(Base):
     """One line in an incident's history, shown to the operator."""
 

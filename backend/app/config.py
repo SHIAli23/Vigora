@@ -48,6 +48,15 @@ class Settings(BaseSettings):
     photo_origin_enabled: bool = False
     photo_origin_model: str = "SHIAli23/vigora-photo-origin"
 
+    # A local language model that reads the citizen's text for the situation guide (see
+    # services/guide_model). Off by default; needs the packages in requirements-vision.txt and
+    # about 6 GB of RAM. It runs on this server only.
+    guide_model_enabled: bool = False
+    guide_model_id: str = "INSAIT-Institute/BgGPT-Gemma-2-2.6B-IT-v1.0"
+    # After this many seconds the model's answer is ignored and the rules' result stays.
+    guide_model_timeout_s: float = 60
+    guide_model_max_new_tokens: int = 200
+
     @field_validator("database_url")
     @classmethod
     def use_psycopg_driver(cls, url: str) -> str:

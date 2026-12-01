@@ -107,6 +107,7 @@
     if (reportSheet.open) reportSheet.close();
     if (sentSheet.open) sentSheet.close();
     resetWitness();
+    resetGuide();
     listRequest++; // drop a list that is still loading
     reportList.innerHTML = "";
     reportCount.textContent = "";
@@ -360,6 +361,7 @@
       var result = await Vigora.request("/api/reports", { method: "POST", form: data });
       reportSheet.close();
       document.getElementById("sent-text").textContent = sentMessage(result);
+      showSentGuide(result.guide);
       sentSheet.showModal();
       loadMyReports();
     } catch (e) {
@@ -368,6 +370,19 @@
       setSending(false);
     }
   });
+
+  // The steps from the situation guide, as a numbered list. The closing "follow 112" line is
+  // already in the note under the list, so it is not repeated.
+  var ALWAYS_STEP = "Следвайте указанията на 112.";
+
+  function showSentGuide(guide) {
+    var box = document.getElementById("sent-guide");
+    var steps = ((guide && guide.steps) || []).filter(function (s) { return s !== ALWAYS_STEP; });
+    document.getElementById("sent-steps").innerHTML = steps.map(function (s) {
+      return "<li>" + Vigora.escapeHtml(s) + "</li>";
+    }).join("");
+    box.classList.toggle("hidden", !steps.length);
+  }
 
   // Close buttons, and a click on the dark area around a sheet. Escape is handled by <dialog>.
   [reportSheet, sentSheet].forEach(function (sheet) {
@@ -416,6 +431,7 @@
       (report.description ? '<p class="report-desc">' + Vigora.escapeHtml(report.description) + "</p>" : "") +
       trackHtml(report.status) +
       '<p class="report-meta">' + Vigora.escapeHtml(meta) + "</p>" +
+      reportQuestionsHtml(report) +
       "</article>"
     );
   }
@@ -431,11 +447,17 @@
       } catch (e) {
         /* ignore */
       }
+      try {
+        guideOpen = await Vigora.request("/api/guide/questions"); // questions from 112 waiting for me
+      } catch (e) {
+        /* the list also works without them */
+      }
       if (request !== listRequest) return;
       reportCount.textContent = reports.length ? String(reports.length) : "";
       reportList.innerHTML = reports.length
         ? reports.map(function (r) { return reportHtml(r, highlightId); }).join("")
         : '<p class="report-empty">Още нямате подадени сигнали.</p>';
+      guideOpen.forEach(function (q) { enqueueGuide(q, false); }); // also when the app is opened
     } catch (e) {
       if (request !== listRequest) return;
       reportList.innerHTML = '<p class="error-text">' + Vigora.escapeHtml(e.message) + "</p>";
@@ -830,6 +852,147 @@
     renderWitnessLocation();
   }
 
+  // ---------- Questions from 112 (situation guide) ----------
+
+  var guideSheet = document.getElementById("guide-sheet");
+  var guideAsk = document.getElementById("guide-ask");
+  var guideDone = document.getElementById("guide-done");
+  var guideAnswers = document.getElementById("guide-answers");
+  var guideText = document.getElementById("guide-text");
+  var guideError = document.getElementById("guide-error");
+
+  var guideOpen = []; // open questions, for the cards under the reports
+  var guideQueue = []; // questions waiting to be shown in the sheet, oldest first
+  var guideSeen = {}; // question ids already queued, so one never pops up twice
+  var guideCurrent = null;
+  var guideSending = false;
+
+  function capitalize(text) {
+    return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+  }
+
+  // Under a report in "Моите сигнали": its open questions with a button to answer.
+  function reportQuestionsHtml(report) {
+    var mine = guideOpen.filter(function (q) { return q.incident_id === report.incident_id; });
+    return mine.map(function (q) {
+      return (
+        '<div class="report-question">' +
+        '<p><span class="report-question-from">Въпрос от 112:</span> ' + Vigora.escapeHtml(q.question) + "</p>" +
+        '<button type="button" class="btn btn-primary" data-guide-question="' + q.id + '">Отговорете</button>' +
+        "</div>"
+      );
+    }).join("");
+  }
+
+  reportList.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-guide-question]");
+    if (!button) return;
+    var id = Number(button.dataset.guideQuestion);
+    var question = guideOpen.filter(function (q) { return q.id === id; })[0];
+    if (question) showGuideQuestion(question);
+  });
+
+  function enqueueGuide(question, isNew) {
+    if (!question || guideSeen[question.id]) return;
+    guideSeen[question.id] = true;
+    guideQueue.push(question);
+    if (isNew && navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    if (!guideCurrent) showNextGuideQuestion();
+  }
+
+  function showNextGuideQuestion() {
+    if (guideCurrent) return;
+    // A witness question has its own countdown: let it go first.
+    if (questionSheet.open) return;
+    var next = guideQueue.shift();
+    if (next) showGuideQuestion(next);
+  }
+
+  function setGuideSending(value) {
+    guideSending = value;
+    guideAnswers.querySelectorAll("button").forEach(function (button) { button.disabled = value; });
+  }
+
+  function showGuideError(text) {
+    guideError.textContent = text || "";
+    guideError.classList.toggle("hidden", !text);
+  }
+
+  function showGuideQuestion(question) {
+    guideCurrent = question;
+    document.getElementById("guide-question-text").textContent = question.question;
+    guideAnswers.innerHTML = question.options.map(function (o, i) {
+      return (
+        '<button type="button" class="btn btn-answer' + (i === 0 ? " btn-primary" : "") + '" data-option="' +
+        Vigora.escapeHtml(o.key) + '">' + Vigora.escapeHtml(capitalize(o.label)) + "</button>"
+      );
+    }).join("");
+    guideText.value = "";
+    showGuideError("");
+    setGuideSending(false);
+    guideAsk.classList.remove("hidden");
+    guideDone.classList.add("hidden");
+    if (!guideSheet.open) guideSheet.showModal();
+  }
+
+  async function answerGuide(option) {
+    if (!guideCurrent || guideSending) return;
+    var question = guideCurrent;
+    showGuideError("");
+    setGuideSending(true);
+    try {
+      await Vigora.request("/api/guide/questions/" + question.id, {
+        method: "POST",
+        json: { answer: option, text: guideText.value.trim().slice(0, 200) },
+      });
+      guideOpen = guideOpen.filter(function (q) { return q.id !== question.id; });
+      guideAsk.classList.add("hidden");
+      guideDone.classList.remove("hidden");
+      guideDone.querySelector("button").focus();
+      loadMyReports();
+    } catch (e) {
+      setGuideSending(false);
+      if (e.status) {
+        // Refused (already answered, or the case is closed): say why and go on.
+        Vigora.toast(e.message, { error: true });
+        guideOpen = guideOpen.filter(function (q) { return q.id !== question.id; });
+        guideSheet.close();
+        loadMyReports();
+      } else {
+        showGuideError(e.message); // no connection: keep it so the citizen can try again
+      }
+    }
+  }
+
+  guideAnswers.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-option]");
+    if (button && !button.disabled) answerGuide(button.dataset.option);
+  });
+
+  guideSheet.addEventListener("click", function (event) {
+    if (event.target.closest("[data-close]") || event.target === guideSheet) guideSheet.close();
+  });
+
+  // Closed (answered, "Добре", the button or Escape): show the next one. An unanswered question
+  // stays under its report, where it can be answered later.
+  guideSheet.addEventListener("close", function () {
+    guideCurrent = null;
+    showNextGuideQuestion();
+  });
+
+  // A witness question was shown first: the waiting questions from 112 come after it.
+  questionSheet.addEventListener("close", function () {
+    setTimeout(showNextGuideQuestion, 0);
+  });
+
+  function resetGuide() {
+    guideOpen = [];
+    guideQueue = [];
+    guideSeen = {};
+    guideCurrent = null;
+    if (guideSheet.open) guideSheet.close();
+  }
+
   // ---------- Live events ----------
 
   function onEvent(event, data) {
@@ -838,6 +1001,9 @@
       loadMyReports(data.incident_id);
     } else if (event === "witness.question") {
       enqueue(data, true);
+    } else if (event === "guide_question") {
+      enqueueGuide(data, true);
+      loadMyReports(data.incident_id);
     }
   }
 

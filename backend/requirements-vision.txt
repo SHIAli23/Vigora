@@ -1,5 +1,6 @@
-# Optional: the photo check with our trained classifier (app/services/photo_model.py) and the
-# photo origin model (app/services/photo_origin.py, PHOTO_ORIGIN_ENABLED=true).
+# Optional: the photo check with our trained classifier (app/services/photo_model.py), the
+# photo origin model (app/services/photo_origin.py, PHOTO_ORIGIN_ENABLED=true) and the language
+# model of the situation guide (app/services/guide_model.py, GUIDE_MODEL_ENABLED=true).
 # Vigora works without these packages; requirements.txt does not include them on purpose.
 #
 # To turn the photo check on:

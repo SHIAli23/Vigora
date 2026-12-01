@@ -23,7 +23,8 @@ from app.models import CITIZEN, Report, User
 from app.realtime import manager
 from app.rules import INCIDENT_TYPES, get_type
 from app.services.geo import is_valid_point
-from app.services import photo_model, photo_origin
+from app.services import guide_model, guide_questions, photo_model, photo_origin
+from app.services.guide_analysis import analyze_with_model
 from app.services.incidents import STATUS_LABELS, add_event, iso, submit_report
 from app.services.photo_analysis import analyze_photo
 from app.services.photos import known_hashes, record_photo_check, save_photo
@@ -72,6 +73,8 @@ async def send_report(
     report, incident, is_new = submit_report(
         db, user, type, lat, lng, description, people_affected, photo_name, now
     )
+    # The situation guide: the steps go back to the citizen at once.
+    guide_result = guide_questions.run_rules(db, incident, report.id, now)
     requests = []
     if is_new:
         witnesses = find_witnesses(incident, manager.locations.fresh(now), {user.id})
@@ -84,6 +87,9 @@ async def send_report(
         incident, now, event="incident.created" if is_new else "incident.updated"
     )
     await notify.witness_questions(incident, requests)
+    if guide_model.is_available():
+        # The language model reads the text after the response is sent; the rules' steps are already shown.
+        background.add_task(analyze_with_model, incident.id, report.id)
     if photo_name and photo_model.is_available():
         # Runs after the response is sent; the urgency does not depend on it.
         background.add_task(analyze_photo, photo_name, incident.id)
@@ -99,6 +105,7 @@ async def send_report(
         "witnesses_asked": len(requests),
         "status": incident.status,
         "status_label": STATUS_LABELS[incident.status],
+        "guide": guide_questions.citizen_guide_view(guide_result),
     }
 
 

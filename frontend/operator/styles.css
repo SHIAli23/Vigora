@@ -1021,3 +1021,158 @@ body[data-app="operator"] {
   /* The map sits right under the top bar. */
   .topbar { order: -2; }
 }
+
+/* Situation guide ("Насоки"): a summary, red flags, the citizen's steps and questions to send. */
+.guide-summary {
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.guide-source {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-faint);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.7;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
+.guide-source.auto {
+  border-color: color-mix(in srgb, var(--blue-strong) 35%, transparent);
+  background: var(--blue-soft);
+  color: var(--blue-strong);
+}
+
+.guide-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+  color: var(--ink-faint);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.guide-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--ink-soft);
+  border-radius: 50%;
+  animation: guide-spin 0.9s linear infinite;
+}
+
+@keyframes guide-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-spinner {
+    animation: none;
+  }
+}
+
+.guide-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.guide-steps {
+  margin: 0 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.guide-steps summary {
+  min-height: 36px;
+  padding: 8px 12px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.guide-steps ol {
+  margin: 0;
+  padding: 0 14px 10px 32px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.guide-subtitle {
+  margin: 0 0 6px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.guide-questions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.guide-question:first-child {
+  border-top: 0;
+}
+
+.guide-question-text {
+  min-width: 0;
+  color: var(--ink);
+}
+
+.guide-question.status-known .guide-question-text {
+  color: var(--ink-soft);
+}
+
+.guide-question-state {
+  flex: none;
+}
+
+.guide-answer {
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.guide-answer b {
+  color: var(--green-text);
+}
+
+.guide-answer-text {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.guide-known {
+  color: var(--ink-faint);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.guide-sent {
+  font-size: 11px;
+}
