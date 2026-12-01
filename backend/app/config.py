@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     # Below this confidence the result is shown as "not sure".
     photo_model_min_confidence: float = 0.6
 
+    # Our real-vs-AI model for where a photo probably comes from (see services/photo_origin).
+    # Off by default; needs the packages in requirements-vision.txt. Without it the origin line
+    # is worked out from the photo check alone.
+    photo_origin_enabled: bool = False
+    photo_origin_model: str = "SHIAli23/vigora-photo-origin"
+
     @field_validator("database_url")
     @classmethod
     def use_psycopg_driver(cls, url: str) -> str:

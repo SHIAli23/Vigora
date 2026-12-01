@@ -23,7 +23,7 @@ from app.models import CITIZEN, Report, User
 from app.realtime import manager
 from app.rules import INCIDENT_TYPES, get_type
 from app.services.geo import is_valid_point
-from app.services import photo_model
+from app.services import photo_model, photo_origin
 from app.services.incidents import STATUS_LABELS, add_event, iso, submit_report
 from app.services.photo_analysis import analyze_photo
 from app.services.photos import known_hashes, record_photo_check, save_photo
@@ -87,6 +87,10 @@ async def send_report(
     if photo_name and photo_model.is_available():
         # Runs after the response is sent; the urgency does not depend on it.
         background.add_task(analyze_photo, photo_name, incident.id)
+    if photo_name and photo_origin.is_available():
+        # The model looks at the photo as it was sent; only its answer is kept.
+        original = await photo_origin.original_bytes(photo)
+        background.add_task(photo_origin.analyze_origin, photo_name, incident.id, original)
 
     return {
         "report_id": report.id,

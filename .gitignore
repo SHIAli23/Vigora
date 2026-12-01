@@ -28,3 +28,11 @@ ml/outputs/
 ml/extra/**/*.jpg
 ml/extra/**/*.jpeg
 ml/extra/**/*.png
+
+# Photo origin model (--task origin): its own dataset, photos and trained weights
+ml/data_origin/
+ml/outputs_origin/
+ml/extra_origin/**/*.jpg
+ml/extra_origin/**/*.jpeg
+ml/extra_origin/**/*.png
+ml/extra_origin/**/*.heic

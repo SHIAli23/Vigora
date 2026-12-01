@@ -705,6 +705,10 @@ body[data-app="operator"] {
   font-size: 12px;
 }
 
+.photos-note + .photos-note-origin {
+  margin-top: -8px;
+}
+
 .photo-item {
   display: flex;
   flex-direction: column;
@@ -740,6 +744,40 @@ body[data-app="operator"] {
 
 .photo-model-neutral {
   color: var(--ink-soft);
+}
+
+/* Where the photo probably comes from: green = on the spot, amber = check, red = probably generated. */
+.photo-origin {
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.photo-origin-ok {
+  color: var(--green-text);
+}
+
+.photo-origin-check {
+  color: var(--amber-text);
+}
+
+.photo-origin-warning {
+  color: var(--red-strong);
+}
+
+.photo-origin-reasons {
+  margin: 6px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.photo-view-info .photo-origin {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 14px;
+  vertical-align: middle;
 }
 
 .photo-view-info .photo-model {
