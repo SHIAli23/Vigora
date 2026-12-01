@@ -1,0 +1,24 @@
+# Packages for training the photo classifier only.
+# The backend server does not need any of these (see backend/requirements.txt).
+#
+# Install:  pip install -r ml/requirements-train.txt
+# These are the newest versions that still support Python 3.10 to 3.13
+# (newer releases of torch, transformers, scikit-learn and others need 3.11+).
+# Python 3.14 has not been checked; use 3.10-3.13.
+#
+# On a Windows machine with an NVIDIA GPU, install the CUDA build of torch 2.14.1 /
+# torchvision 0.29.1 first, using the command from https://pytorch.org/get-started/locally/
+# (the plain install below uses the CPU build on Windows). On Colab the default
+# Linux build already includes CUDA.
+
+torch==2.14.1
+torchvision==0.29.1
+transformers==5.20.2
+datasets==5.2.0
+evaluate==0.4.6
+accelerate==1.15.0
+scikit-learn==1.7.2
+matplotlib==3.10.9
+Pillow==12.3.0
+huggingface_hub==2.5.0
+pytest==8.3.4
