@@ -299,6 +299,7 @@
       '<span class="ticket-score detail-score"><b>' + Math.round(d.urgency) + "</b><small>" + Vigora.escapeHtml(level) + "</small></span>" +
       '<div class="detail-title"><h2>' + Vigora.escapeHtml(d.type_label) + "</h2>" +
       "<p>" + status + ". Получен в " + Vigora.clock(d.created_at) + ".</p></div>" +
+      '<button type="button" class="btn btn-small btn-quiet detail-replay" data-action="replay">Повторение</button>' +
       '<button type="button" class="detail-close" data-action="close" aria-label="Затвори детайлите">' +
       '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
       "</button></header>"
@@ -736,6 +737,8 @@
       runAction("/assign", { team_id: teamId }, function () {
         return "Изпратен екип: " + (team ? team.name : "");
       });
+    } else if (action === "replay") {
+      VigoraReplay.open(detailId);
     } else if (action === "ask") {
       askQuestion(button.dataset.key);
     } else if (action === "resolve") {
@@ -935,6 +938,10 @@
     statsTimer = setInterval(loadStats, STATS_EVERY_MS);
     incidentsTimer = setInterval(loadIncidents, INCIDENTS_EVERY_MS);
     socket = Vigora.connect({ onStatus: setConnection, onEvent: onEvent, onOpen: onOpen });
+
+    // ?replay=<incident id> opens that incident's replay at once (a backup for the demo).
+    var replayId = Number(new URLSearchParams(location.search).get("replay"));
+    if (replayId > 0) VigoraReplay.open(replayId);
   }
 
   function stopPanel() {
