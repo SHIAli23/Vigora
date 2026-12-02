@@ -144,14 +144,14 @@
     reportMarkers = [];
     answerMarkers = [];
     var inc = data.incident;
-    var green = cssColor("--green", "#3ccf7a");
-    var grey = cssColor("--ink-faint", "#6f6f7a");
+    var green = cssColor("--green", "#d4621a");
+    var grey = cssColor("--ink-faint", "#8e8984");
 
     incidentMarker = L.marker([inc.lat, inc.lng], { icon: Vigora.incidentIcon(inc.type), keyboard: false });
     circle = L.circle([inc.lat, inc.lng], {
       radius: inc.witness_radius_m,
       className: "replay-radius",
-      color: cssColor("--orange", "#ff6b1a"),
+      color: cssColor("--orange", "#d4621a"),
       weight: 2,
       fillOpacity: 0.06,
       interactive: false,
@@ -160,7 +160,7 @@
     data.moments.forEach(function (m, i) {
       if (m.kind === "report_merged" && m.lat !== undefined) {
         var marker = L.circleMarker([m.lat, m.lng], {
-          radius: 6, color: cssColor("--ink", "#18181b"), weight: 2, fillColor: cssColor("--orange", "#ff6b1a"),
+          radius: 6, color: cssColor("--ink", "#f5f3f1"), weight: 2, fillColor: cssColor("--orange", "#d4621a"),
           fillOpacity: 0.9,
         }).bindTooltip("Още един сигнал" + (m.reporter ? ": " + m.reporter : ""));
         reportMarkers.push([i, marker]);

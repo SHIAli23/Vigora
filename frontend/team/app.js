@@ -27,6 +27,7 @@
   var map = null;
   var loadRequest = 0; // only the newest answer may draw the screen
   var lastTaskId; // undefined until the first load, so the first load does not vibrate
+  var drawnTaskId = null; // the task on screen, so only a new one drops in
   var busy = false;
 
   // ---------- Login ----------
@@ -39,6 +40,7 @@
     document.getElementById("login-form").reset();
     appScreen.classList.add("hidden");
     loginScreen.classList.remove("hidden");
+    Vigora.reveal(loginScreen);
   });
 
   function setConnection(online) {
@@ -77,6 +79,7 @@
 
     if (!task) {
       removeMap();
+      drawnTaskId = null;
       taskBox.classList.add("hidden");
       taskBox.innerHTML = "";
       idleBox.classList.remove("hidden");
@@ -98,18 +101,23 @@
       .map(function (r) { return (r.description || "").trim(); })
       .filter(Boolean);
 
+    // A task that was not on screen before drops in with a short orange glow; a redraw of the
+    // same task (a new status) stays still.
+    var fresh = task.id !== drawnTaskId;
+    drawnTaskId = task.id;
+
     var html = "";
     if (task.status === "assigned") {
       html += '<div class="task-banner" role="alert">Нова задача от 112. Потвърдете, че я поемате.</div>';
     }
 
     html +=
-      '<article class="task-card">' +
+      '<article class="task-card' + (fresh ? " is-new" : "") + '">' +
         '<div class="task-map" id="task-map" aria-label="Карта на мястото"></div>' +
         '<div class="task-body">' +
           '<div class="task-head">' +
             "<div>" +
-              '<h1 class="task-type">' +
+              '<h1 class="task-type display">' +
                 (type && type.icon ? '<span class="icon" aria-hidden="true">' + esc(type.icon) + "</span>" : "") +
                 esc(task.type_label) +
               "</h1>" +
@@ -127,7 +135,7 @@
             "<div><dt>Снимки</dt><dd>" + (task.has_photo ? "да" : "не") + "</dd></div>" +
           "</dl>" +
           '<section class="descriptions">' +
-            "<h2>Описания от гражданите</h2>" +
+            '<h2 class="eyebrow">Описания от гражданите</h2>' +
             (descriptions.length
               ? "<ul>" + descriptions.map(function (d) { return "<li>" + esc(d) + "</li>"; }).join("") + "</ul>"
               : '<p class="hint">Няма описание от подателите.</p>') +
@@ -243,6 +251,7 @@
     socket = null;
     removeMap();
     lastTaskId = undefined;
+    drawnTaskId = null;
     taskBox.innerHTML = "";
     taskBox.classList.add("hidden");
     idleBox.classList.add("hidden");
@@ -256,5 +265,6 @@
   } else {
     if (session) Vigora.setSession(null);
     loginScreen.classList.remove("hidden");
+    Vigora.reveal(loginScreen);
   }
 })();

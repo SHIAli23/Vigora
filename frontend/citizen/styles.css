@@ -68,47 +68,24 @@
   backdrop-filter: blur(14px);
 }
 
-/* ---------- Step labels: 01, 02, 03 ---------- */
+/* ---------- Eyebrows and steps: • 01 ПОДАЙТЕ СИГНАЛ ---------- */
 
+/* The eyebrow look comes from vigora.css; the step number is an orange Oswald "01". */
+.home-eyebrow,
 .step-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 8px;
-  color: var(--ink-soft);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  margin: 0 0 12px;
 }
 
-.step-label span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 30px;
-  height: 22px;
-  padding: 0 7px;
-  border: 1px solid var(--orange-line);
-  border-radius: 999px;
-  background: var(--orange-soft);
+.step-num {
   color: var(--orange-text);
-  font-family: var(--font-display);
-  font-size: 10px;
+  font-family: var(--font-title);
+  font-size: 15px;
+  font-weight: 600;
   letter-spacing: 0.04em;
 }
 
-/* A thin line from the label to the right edge. */
-.step-label::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, var(--line-strong), transparent);
-}
-
 .step-label-gap {
-  margin-top: 40px;
-  margin-bottom: 12px;
+  margin-top: 44px;
 }
 
 .app-header,
@@ -147,38 +124,8 @@
 
 /* ---------- Page lights ---------- */
 
-/* Three soft lights (orange, teal and a little violet) that drift slowly behind everything,
-   and a fine dot grid that fades out toward the bottom. */
-body[data-app="citizen"]::before,
-body[data-app="citizen"]::after {
-  content: "";
-  position: fixed;
-  pointer-events: none;
-  z-index: -1;
-}
-
-body[data-app="citizen"]::before {
-  inset: -20%;
-  background:
-    radial-gradient(28% 24% at 82% 12%, color-mix(in srgb, var(--orange) 20%, transparent), transparent 70%),
-    radial-gradient(26% 22% at 10% 42%, color-mix(in srgb, var(--teal) 11%, transparent), transparent 70%),
-    radial-gradient(30% 26% at 70% 78%, rgba(139, 92, 246, 0.1), transparent 70%);
-  filter: blur(20px);
-  animation: aurora 22s ease-in-out infinite alternate;
-}
-
-body[data-app="citizen"]::after {
-  inset: 0;
-  background-image: radial-gradient(color-mix(in srgb, var(--tint-base) 7%, transparent) 1px, transparent 1px);
-  background-size: 22px 22px;
-  -webkit-mask-image: linear-gradient(180deg, #000, transparent 55%);
-  mask-image: linear-gradient(180deg, #000, transparent 55%);
-}
-
-@keyframes aurora {
-  from { transform: translate3d(0, 0, 0) rotate(0deg); }
-  to { transform: translate3d(-4%, 3%, 0) rotate(8deg); }
-}
+/* The corner glows come from vigora.css. Nothing moves or blurs behind the page, so scrolling
+   stays smooth on a phone. */
 
 /* ---------- Radar: rings spreading from a red dot, on a tilted plane ---------- */
 
@@ -259,6 +206,7 @@ body[data-app="citizen"]::after {
 }
 
 .radar-login {
+  margin: -6px 0 8px -24px; /* left, in line with the logo and the title */
   transform: translateZ(40px);
 }
 
@@ -282,11 +230,8 @@ body[data-app="citizen"]::after {
 }
 
 .greeting {
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1.05;
-  letter-spacing: -0.04em;
-  margin-bottom: 18px;
+  margin: 0 0 32px;
+  font-size: clamp(40px, 11vw, 60px);
 }
 
 .greeting .name {
@@ -312,21 +257,18 @@ body[data-app="citizen"]::after {
 
 .status-stage {
   perspective: 900px;
-  margin-bottom: 26px;
+  margin-bottom: 36px;
 }
 
+/* The location card: a thin line and a soft orange light in one corner. */
 .status-card {
   position: relative;
   padding: 18px;
-  border-radius: 22px;
-  /* A gradient border, orange to teal, drawn with two backgrounds. */
-  border: 1px solid transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
   background:
-    linear-gradient(160deg, var(--card-top), var(--card-bottom)) padding-box,
-    linear-gradient(130deg, color-mix(in srgb, var(--orange) 70%, transparent), color-mix(in srgb, var(--tint-base) 8%, transparent) 45%, color-mix(in srgb, var(--teal) 70%, transparent)) border-box;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 30px 50px -24px var(--shadow-deep),
-    0 20px 40px -30px color-mix(in srgb, var(--teal) 50%, transparent);
-  animation: card-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    radial-gradient(120% 100% at 100% 0%, var(--orange-soft), transparent 55%),
+    var(--surface);
 }
 
 /* A light reflex that moves with the tilt. */
@@ -335,7 +277,7 @@ body[data-app="citizen"]::after {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: radial-gradient(300px circle at var(--mx, 80%) var(--my, 0%), rgba(255, 255, 255, 0.07), transparent 60%);
+  background: radial-gradient(300px circle at var(--mx, 80%) var(--my, 0%), color-mix(in srgb, var(--tint-base) 5%, transparent), transparent 60%);
   pointer-events: none;
 }
 
@@ -381,9 +323,8 @@ body[data-app="citizen"]::after {
   height: 48px;
   border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--tint-base) 10%, transparent);
-  background: linear-gradient(160deg, var(--surface-3), var(--surface));
+  background: var(--surface-2);
   color: var(--ink-soft);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 10px 18px -8px var(--shadow-deep);
   transition: color 0.3s, background 0.3s, border-color 0.3s;
 }
 
@@ -488,31 +429,16 @@ body[data-app="citizen"]::after {
   50% { opacity: 0.35; }
 }
 
-@keyframes card-in {
-  from {
-    opacity: 0;
-    transform: translateY(16px) rotateX(18deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* ---------- Type tiles: physical keys ---------- */
+/* ---------- Type tiles: glow cards ---------- */
 
 .type-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  perspective: 1000px;
+  gap: 12px;
 }
 
+/* The border, the hover lift and the orange sweep come from .glow-card in vigora.css. */
 .type-tile {
-  --rx: 0deg;
-  --ry: 0deg;
-  --lift: 0px;
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -520,11 +446,7 @@ body[data-app="citizen"]::after {
   gap: 28px;
   min-height: 138px;
   padding: 16px;
-  border: 1px solid color-mix(in srgb, var(--tint-base) 7%, transparent);
-  border-radius: 20px;
-  background:
-    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--type-color) 14%, transparent), transparent 55%),
-    linear-gradient(170deg, var(--card-top), var(--card-bottom));
+  border-color: var(--line-strong);
   color: var(--ink);
   font: inherit;
   font-size: 16px;
@@ -532,83 +454,16 @@ body[data-app="citizen"]::after {
   line-height: 1.25;
   text-align: left;
   cursor: pointer;
-  transform-style: preserve-3d;
-  transform: translateY(var(--lift)) rotateX(var(--rx)) rotateY(var(--ry));
-  /* The stacked shadows draw the thick edge of the key. */
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.07) inset,
-    0 1px 0 var(--extrude-1),
-    0 2px 0 var(--extrude-2),
-    0 3px 0 var(--extrude-3),
-    0 4px 0 var(--extrude-4),
-    0 5px 0 var(--extrude-5),
-    0 16px 24px -8px var(--shadow-deep);
-  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out, border-color 0.2s;
-  animation: tile-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
-/* A light reflex that follows the pointer. */
-.type-tile::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.08), transparent 65%);
-  opacity: 0;
-  transition: opacity 0.25s;
-  pointer-events: none;
-}
-
-.type-tile:hover,
-.type-tile:focus-visible {
-  --lift: -3px;
-  border-color: color-mix(in srgb, var(--type-color) 55%, transparent);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.09) inset,
-    0 1px 0 var(--extrude-1),
-    0 2px 0 var(--extrude-2),
-    0 3px 0 var(--extrude-3),
-    0 4px 0 var(--extrude-4),
-    0 5px 0 var(--extrude-5),
-    0 6px 0 var(--extrude-6),
-    0 8px 0 var(--extrude-7),
-    0 26px 36px -12px var(--shadow-deep),
-    0 22px 40px -24px var(--type-color);
-}
-
-.type-tile:hover::after {
-  opacity: 1;
-}
-
-/* Pressed: the key sinks into its edge. */
 .type-tile:active {
-  --lift: 4px;
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.05) inset,
-    0 1px 0 var(--extrude-3),
-    0 6px 12px -6px var(--shadow-deep);
+  transform: translateY(1px);
   transition-duration: 0.06s;
 }
 
-.type-tile:nth-child(2) { animation-delay: 0.04s; }
-.type-tile:nth-child(3) { animation-delay: 0.08s; }
-.type-tile:nth-child(4) { animation-delay: 0.12s; }
-.type-tile:nth-child(5) { animation-delay: 0.16s; }
-.type-tile:nth-child(6) { animation-delay: 0.2s; }
-
-@keyframes tile-in {
-  from {
-    opacity: 0;
-    transform: translateY(20px) rotateX(-20deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* The icon floats above the key. */
 .type-icon {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -616,21 +471,10 @@ body[data-app="citizen"]::after {
   height: 46px;
   border: 1px solid color-mix(in srgb, var(--type-color) 45%, transparent);
   border-radius: 13px;
-  background: linear-gradient(160deg,
-    color-mix(in srgb, var(--type-color) 34%, transparent),
-    color-mix(in srgb, var(--type-color) 8%, transparent));
+  background: color-mix(in srgb, var(--type-color) 16%, transparent);
   color: color-mix(in srgb, var(--type-color) var(--icon-tone-amount), var(--icon-tone));
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.18) inset,
-    0 10px 18px -8px color-mix(in srgb, var(--type-color) 80%, black);
   font-size: 22px;
   line-height: 1;
-  transform: translateZ(26px);
-  transition: transform 0.25s ease-out;
-}
-
-.type-tile:hover .type-icon {
-  transform: translateZ(40px) scale(1.04);
 }
 
 .type-icon svg {
@@ -639,11 +483,13 @@ body[data-app="citizen"]::after {
 }
 
 .type-label {
-  transform: translateZ(18px);
+  position: relative;
+  z-index: 1;
 }
 
 .type-urgent {
   position: absolute;
+  z-index: 1;
   top: 16px;
   right: 16px;
   display: inline-flex;
@@ -652,7 +498,6 @@ body[data-app="citizen"]::after {
   color: var(--red-text);
   font-size: 12px;
   font-weight: 600;
-  transform: translateZ(20px);
 }
 
 .type-urgent::before {
@@ -680,19 +525,15 @@ body[data-app="citizen"]::after {
 
 .witness-card {
   padding: 18px;
-  border: 1px solid color-mix(in srgb, var(--blue) 30%, transparent);
-  border-radius: 20px;
-  background:
-    radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--blue) 16%, transparent), transparent 60%),
-    linear-gradient(170deg, color-mix(in srgb, var(--blue) 6%, var(--card-top)), var(--card-bottom));
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 16px 30px -18px var(--shadow-deep);
-  transition: border-color 0.3s, box-shadow 0.3s;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  transition: border-color 0.3s, box-shadow 0.3s, opacity 0.5s var(--ease-out), transform 0.5s var(--ease-out);
 }
 
 .witness-card.on {
-  border-color: color-mix(in srgb, var(--blue) 60%, transparent);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 16px 30px -18px var(--shadow-deep),
-    0 18px 40px -26px var(--blue);
+  border-color: var(--orange-line-strong);
+  box-shadow: 0 18px 40px -30px var(--orange-glow);
 }
 
 .witness-head {
@@ -708,10 +549,10 @@ body[data-app="citizen"]::after {
   justify-content: center;
   width: 40px;
   height: 40px;
-  border: 1px solid color-mix(in srgb, var(--blue) 40%, transparent);
+  border: 1px solid var(--line-strong);
   border-radius: 12px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--blue) 30%, transparent), color-mix(in srgb, var(--blue) 6%, transparent));
-  color: var(--blue-text);
+  background: var(--surface-2);
+  color: var(--ink-soft);
 }
 
 .witness-icon svg {
@@ -788,8 +629,8 @@ body[data-app="citizen"]::after {
 }
 
 .switch[aria-checked="true"] {
-  border-color: var(--blue);
-  background: var(--blue);
+  border-color: var(--orange);
+  background: var(--orange);
 }
 
 .switch[aria-checked="true"] .switch-thumb {
@@ -825,17 +666,13 @@ body[data-app="citizen"]::after {
 
 .question-where {
   flex: 1;
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: 14px;
-  font-weight: 600;
+  min-width: 0;
 }
 
 .question-text {
-  margin: 4px 0 14px;
-  font-size: 22px;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
+  margin: 6px 0 16px;
+  font-size: clamp(28px, 8vw, 36px);
+  line-height: 1;
 }
 
 .question-map {
@@ -863,15 +700,16 @@ body[data-app="citizen"]::after {
 }
 
 .btn-yes {
-  border-color: var(--green);
-  background: var(--green);
-  color: var(--on-green);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 8px 24px -12px var(--green);
+  border-color: var(--orange);
+  background: var(--orange);
+  color: var(--on-orange);
+  box-shadow: 0 8px 24px -14px var(--orange-glow);
 }
 
-.btn-yes:hover {
-  border-color: var(--green-hover);
-  background: var(--green-hover);
+.btn-yes:hover:not(:disabled) {
+  border-color: var(--orange-bright);
+  background: var(--orange-bright);
+  transform: translateY(-2px);
 }
 
 .question-timer {
@@ -888,7 +726,7 @@ body[data-app="citizen"]::after {
 /* ---------- My reports ---------- */
 
 .my-reports {
-  margin-top: 40px;
+  margin-top: 44px;
 }
 
 .section-title {
@@ -896,17 +734,22 @@ body[data-app="citizen"]::after {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .section-title h2 {
   margin: 0;
-  font-size: 22px;
-  letter-spacing: -0.03em;
+  font-size: clamp(34px, 9vw, 44px);
 }
 
-.section-title .hint {
-  font-size: 13px;
+/* The number of reports, as a big Oswald number. */
+.report-count {
+  color: var(--orange-text);
+  font-family: var(--font-title);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .report-list {
@@ -915,78 +758,61 @@ body[data-app="citizen"]::after {
   gap: 10px;
 }
 
+/* A card per report: a thin line and no shadow, so a long list scrolls smoothly on a phone. */
 .report-item {
   position: relative;
-  padding: 14px 16px 14px 20px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: linear-gradient(170deg, var(--card-top), var(--card-bottom));
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 10px 20px -12px var(--shadow-deep);
-  transition: transform 0.2s ease-out, border-color 0.2s, box-shadow 0.2s;
-  animation: report-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  padding: 16px 16px 16px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  transition: border-color 0.3s, opacity 0.5s var(--ease-out), transform 0.5s var(--ease-out);
 }
 
 .report-item:hover {
-  transform: translateY(-2px);
-  border-color: var(--line-strong);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 18px 30px -16px var(--shadow-deep);
-}
-
-/* Sent, assigned, accepted, on the way, resolved: five segments that fill up. */
-.report-track {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
-  margin-top: 12px;
-}
-
-.report-track i {
-  height: 4px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--tint-base) 8%, transparent);
-}
-
-.report-track i.done {
-  background: linear-gradient(90deg, var(--orange-deep), var(--orange));
-}
-
-/* The current step glows and has a light running over it. */
-.report-track i.current {
-  background: linear-gradient(90deg, var(--orange) 0%, color-mix(in srgb, var(--orange) 30%, white) 50%, var(--orange) 100%);
-  background-size: 200% 100%;
-  box-shadow: 0 0 10px var(--orange-glow);
-  animation: track-run 1.6s linear infinite;
-}
-
-.report-track i.done:last-child {
-  background: var(--green);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--green) 50%, transparent);
-}
-
-.report-track.stopped i:first-child {
-  background: var(--red);
-}
-
-@keyframes track-run {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
+  border-color: var(--orange-line);
 }
 
 /* A thin bar on the left in the incident type's color. */
 .report-item::before {
   content: "";
   position: absolute;
-  top: 14px;
-  bottom: 14px;
+  top: 16px;
+  bottom: 16px;
   left: 0;
   width: 3px;
   border-radius: 0 3px 3px 0;
   background: var(--type-color, var(--ink-faint));
 }
 
-/* Briefly highlighted after a live status change. */
+/* A report sent just now drops in with a short orange glow. */
+.report-item.is-new {
+  animation: report-drop 0.5s var(--ease-out), report-glow 1.4s ease-out;
+}
+
+/* A status that just changed: the card slides in again and glows orange for a moment. */
 .report-item.changed {
-  animation: report-flash 1.6s ease-out;
+  animation: report-slide 0.5s var(--ease-out), report-glow 1.6s ease-out;
+}
+
+@keyframes report-drop {
+  from { opacity: 0; transform: translateY(-16px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes report-slide {
+  from { opacity: 0.4; transform: translateX(-16px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes report-glow {
+  0% {
+    border-color: var(--orange);
+    box-shadow: 0 0 0 3px var(--orange-soft), 0 0 24px -6px var(--orange-glow);
+  }
+  100% {
+    border-color: var(--line-strong);
+    box-shadow: 0 0 0 0 transparent;
+  }
 }
 
 .report-top {
@@ -1007,8 +833,81 @@ body[data-app="citizen"]::after {
   overflow-wrap: anywhere;
 }
 
+/* Sent, assigned, accepted, on the way, resolved: five steps on a thin line. Finished steps are
+   orange with a check, the current one is an orange ring. --progress (0 to 1) is how far the
+   orange part of the line reaches; app.js sets it. */
+.report-track {
+  --dot: 18px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 16px 0 2px;
+}
+
+.report-track::before,
+.report-track::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(var(--dot) / 2);
+  height: 1px;
+}
+
+.report-track::before {
+  right: calc(var(--dot) / 2);
+  background: var(--line-strong);
+}
+
+.report-track::after {
+  width: calc((100% - var(--dot)) * var(--progress, 0));
+  background: var(--orange);
+}
+
+.report-track i {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: var(--dot);
+  height: var(--dot);
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.report-track i.done {
+  border-color: var(--orange);
+  background: var(--orange);
+}
+
+/* The check: two borders of a turned box. */
+.report-track i.done::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 5.5px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--on-orange);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.report-track i.current {
+  border: 2px solid var(--orange);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px var(--orange-soft);
+}
+
+/* A false report stops at the first step, in red. */
+.report-track.stopped i:first-child {
+  border-color: var(--red);
+  background: var(--red);
+  box-shadow: none;
+}
+
 .report-meta {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   color: var(--ink-faint);
   font-size: 13px;
 }
@@ -1016,31 +915,9 @@ body[data-app="citizen"]::after {
 .report-empty {
   padding: 22px 16px;
   border: 1px dashed var(--line-strong);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   color: var(--ink-faint);
   text-align: center;
-}
-
-@keyframes report-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes report-flash {
-  0% {
-    border-color: var(--orange);
-    box-shadow: 0 0 0 4px var(--orange-soft);
-  }
-  100% {
-    border-color: var(--line);
-    box-shadow: none;
-  }
 }
 
 /* ---------- Sheets (native <dialog>) ---------- */
@@ -1056,14 +933,13 @@ body[data-app="citizen"]::after {
   border-radius: 22px 22px 0 0;
   background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 -20px 60px var(--shadow-color);
+  box-shadow: 0 -20px 60px -20px var(--shadow-color);
   overflow: hidden auto;
   overscroll-behavior: contain;
 }
 
 .sheet[open] {
-  animation: sheet-up 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
-  transform-origin: 50% 100%;
+  animation: sheet-up 0.5s var(--ease-out);
 }
 
 .sheet::backdrop {
@@ -1082,9 +958,10 @@ body[data-app="citizen"]::after {
   background: var(--line-strong);
 }
 
+/* Panels slide up. */
 @keyframes sheet-up {
   from {
-    transform: perspective(1200px) translateY(60px) rotateX(14deg);
+    transform: translateY(48px);
     opacity: 0;
   }
   to {
@@ -1128,8 +1005,9 @@ body[data-app="citizen"]::after {
 
 .sheet-title {
   flex: 1;
+  min-width: 0;
   margin: 0;
-  font-size: 20px;
+  font-size: clamp(24px, 7vw, 30px);
 }
 
 .sheet-close {
@@ -1167,21 +1045,43 @@ body[data-app="citizen"]::after {
   background: color-mix(in srgb, var(--red) 22%, transparent);
 }
 
-.field-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink-soft);
+/* The parts of the form (place, description, affected, photo) are eyebrows. The labels stay
+   <label>/<span> for screen readers; only the look changes. */
+.sheet .field {
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.sheet .field > .eyebrow,
+.field label.eyebrow {
+  color: var(--ink-faint);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* A short note after the part name keeps normal case and spacing. */
+.eyebrow .hint {
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .field label .hint {
   font-weight: 400;
 }
 
+/* The map card keeps the real map; a thin line that turns orange while the map is used. */
 .report-map {
   height: 200px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);
   overflow: hidden;
+  transition: border-color 0.3s;
+}
+
+.report-map:hover,
+.report-map:focus-within {
+  border-color: var(--orange-line-strong);
 }
 
 .counter {
@@ -1268,7 +1168,7 @@ body[data-app="citizen"]::after {
 }
 
 .btn-send {
-  min-height: 54px;
+  min-height: 56px;
   font-size: 17px;
 }
 
@@ -1337,7 +1237,7 @@ body[data-app="citizen"]::after {
 }
 
 .chat-screen[open] {
-  animation: sheet-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: sheet-up 0.5s var(--ease-out);
 }
 
 .chat-screen::backdrop {
@@ -1433,16 +1333,92 @@ body[data-app="citizen"]::after {
   outline-offset: -2px;
 }
 
+/* "Sent": the line about the report that was just sent, with a short orange glow. */
 .chat-intro {
   margin: 0 auto 4px;
   max-width: 420px;
-  padding: 8px 12px;
-  border: 1px solid var(--teal-line);
-  border-radius: 12px;
-  background: var(--teal-soft);
-  color: var(--teal-text);
+  padding: 10px 14px;
+  border: 1px solid var(--orange-line-strong);
+  border-radius: 14px;
+  background: var(--orange-soft);
+  color: var(--orange-text);
   font-size: 14px;
+  font-weight: 500;
   text-align: center;
+  animation: intro-in 0.5s var(--ease-out), intro-glow 1.6s ease-out;
+}
+
+@keyframes intro-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes intro-glow {
+  0% { box-shadow: 0 0 0 4px var(--orange-soft), 0 0 32px -4px var(--orange-glow); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.chat-title {
+  font-family: var(--font-title);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+/* Assistant (and operator) bubbles: dark with a thin line; the citizen's own are orange
+   (vigora.css). */
+.chat-screen .chat-msg:not(.mine) .chat-bubble {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+.chat-screen .chat-msg.role-operator:not(.mine) .chat-bubble {
+  border-color: var(--orange-line-strong);
+}
+
+/* New messages rise in. */
+.chat-screen .chat-msg.is-new {
+  animation: intro-in 0.5s var(--ease-out);
+}
+
+/* The guide steps as orange "01", "02", "03", like the steps on the start page. */
+.chat-screen .chat-steps {
+  border-color: var(--line-strong);
+  box-shadow: none;
+}
+
+.chat-screen .chat-steps li {
+  padding: 10px 0 10px 40px;
+  border-top: 1px solid var(--line);
+}
+
+.chat-screen .chat-steps li + li {
+  margin-top: 0;
+}
+
+.chat-screen .chat-steps li::before {
+  content: counter(chat-step, decimal-leading-zero);
+  top: 9px;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  color: var(--orange-text);
+  font-family: var(--font-title);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* Quick answers: outlined orange pills that lift a little on hover. */
+.chat-screen .chat-reply {
+  background: transparent;
+  box-shadow: none;
+  transition: border-color 0.2s, background-color 0.2s, transform 0.2s var(--ease-out);
+}
+
+.chat-screen .chat-reply:hover:not(:disabled) {
+  transform: translateY(-2px);
 }
 
 .chat-foot {
@@ -1464,4 +1440,26 @@ body[data-app="citizen"]::after {
 .chat-error,
 .chat-closed {
   margin: 0;
+}
+
+/* ---------- Less motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .report-item.is-new,
+  .report-item.changed,
+  .chat-intro,
+  .chat-screen .chat-msg.is-new,
+  .sheet[open],
+  .chat-screen[open] {
+    animation: none;
+  }
+
+  .call-bar::after {
+    display: none;
+  }
+
+  .btn-yes:hover:not(:disabled),
+  .chat-screen .chat-reply:hover:not(:disabled) {
+    transform: none;
+  }
 }

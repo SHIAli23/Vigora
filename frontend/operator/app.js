@@ -30,6 +30,7 @@
   var incidentMarkers = new Map(); // incident id -> marker
   var selectedId = null;
   var changedIds = new Set(); // tickets to highlight once on the next draw
+  var newIds = new Set(); // new incidents: they drop in with a short orange glow on the next draw
 
   // ---------- Login ----------
 
@@ -41,6 +42,7 @@
     document.getElementById("login-form").reset();
     panel.classList.add("hidden");
     loginScreen.classList.remove("hidden");
+    Vigora.reveal(loginScreen);
   });
 
   function setConnection(online) {
@@ -126,7 +128,8 @@
   function ticketHtml(incident) {
     var classes = ["ticket", "level-" + incident.level];
     if (incident.id === selectedId) classes.push("selected");
-    if (changedIds.has(incident.id)) classes.push("changed");
+    if (newIds.has(incident.id)) classes.push("is-new");
+    else if (changedIds.has(incident.id)) classes.push("changed");
     var affected = incident.people_affected > 0
       ? incident.people_affected + " засегнати"
       : "Брой засегнати не е посочен";
@@ -158,6 +161,7 @@
       queueList.scrollTop = scroll;
     }
     changedIds.clear();
+    newIds.clear();
     renderIncidentMarkers();
   }
 
@@ -246,6 +250,10 @@
       askingKeys.clear();
       resetChat();
       detailBody.innerHTML = '<p class="hint detail-loading">Зареждане…</p>';
+      // Another incident: the panel slides in (short, and it never waits for anything).
+      detailBody.classList.remove("slide-in");
+      void detailBody.offsetWidth;
+      detailBody.classList.add("slide-in");
     }
     detailId = id;
     detailEmpty.classList.add("hidden");
@@ -352,7 +360,7 @@
     var body = list.length
       ? list.map(function (team, i) {
           return (
-            '<li class="candidate' + (i === 0 ? " preferred" : "") + '">' +
+            '<li class="candidate glow-card' + (i === 0 ? " preferred" : "") + '">' +
             '<span class="candidate-main"><b>' + Vigora.escapeHtml(team.name) + "</b>" +
             (i === 0 ? '<span class="pill pill-orange">Препоръчан</span>' : "") +
             '<small>' + Vigora.escapeHtml(team.kind_label) + " · " + Vigora.escapeHtml(Vigora.formatDistance(team.distance_m)) +
@@ -1042,6 +1050,7 @@
       incidents.delete(incident.id);
       if (selectedId === incident.id) selectedId = null;
     } else {
+      if (isNew && !incidents.has(incident.id)) newIds.add(incident.id);
       incidents.set(incident.id, incident);
       changedIds.add(incident.id);
     }
@@ -1216,5 +1225,6 @@
   } else {
     if (session) Vigora.setSession(null);
     loginScreen.classList.remove("hidden");
+    Vigora.reveal(loginScreen);
   }
 })();

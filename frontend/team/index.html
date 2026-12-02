@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#070708" data-dark="#070708" data-light="#f4f4f6">
+  <meta name="theme-color" content="#070504" data-dark="#070504" data-light="#f5f5f4">
   <script>
     /* The theme before the first paint: the saved choice, otherwise the device setting. */
     (function () {
@@ -27,16 +27,18 @@
 <body data-app="team">
 
   <!-- Login -->
-  <main id="login-screen" class="login-page hidden">
+  <main id="login-screen" class="login-page hidden" aria-labelledby="login-title">
+    <div class="login-giant display" aria-hidden="true">Vig<span>o</span>ra</div>
     <div class="login-card">
       <button type="button" class="theme-toggle" data-theme-toggle aria-label="Светла тема" title="Светла тема">
         <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
         <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
       <a class="wordmark" href="/" aria-label="Vigora — начална страница">Vig<em>o</em>ra</a>
-      <p class="app-name">Приложение за екипи</p>
+      <p class="app-name eyebrow rise">Приложение за екипи</p>
+      <h1 class="login-title display rise" id="login-title">Вход за екипи</h1>
 
-      <form id="login-form" novalidate>
+      <form id="login-form" class="rise" novalidate>
         <div class="field">
           <label for="username">Потребителско име</label>
           <input id="username" name="username" autocomplete="username" autocapitalize="none"
@@ -50,7 +52,7 @@
         <button type="submit" class="btn btn-primary btn-block">Вход</button>
       </form>
 
-      <div class="demo-accounts">
+      <div class="demo-accounts rise">
         <p class="hint">Демо екипи</p>
         <div class="demo-list">
           <button type="button" data-demo-user="med1" data-demo-pass="team123">Линейка 1</button>
@@ -82,12 +84,13 @@
     </header>
 
     <main class="team-main">
-      <div id="loading" class="team-loading" role="status">Зареждане…</div>
+      <div id="loading" class="team-loading" role="status"><span class="loadbar" aria-hidden="true"></span>Зареждане…</div>
 
       <!-- No active task -->
       <section id="idle" class="idle hidden" aria-live="polite">
+        <div class="idle-giant display" aria-hidden="true">Vig<span>o</span>ra</div>
         <div class="idle-ring" aria-hidden="true"><span>свободен</span></div>
-        <h1>Няма активна задача</h1>
+        <h1 class="display">Няма активна задача</h1>
         <p>Новата задача ще се появи тук веднага, когато операторът на 112 ви изпрати.</p>
       </section>
 
