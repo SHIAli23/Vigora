@@ -272,6 +272,8 @@ class GuideMessage(Base):
     options: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON list of {key, label}
     steps: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON list of texts
     author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    # "model" when the local language model understood (or wrote) it; None for the rules.
+    understood_by: Mapped[str | None] = mapped_column(String(10), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 

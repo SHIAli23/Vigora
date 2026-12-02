@@ -72,7 +72,7 @@ async def chat_messages(messages: list[GuideMessage], citizen_id: int) -> None:
     """
     for message in messages:
         view = guide_chat.message_view(message)
-        await manager.to_operators("chat_message", view | {"author_id": message.author_id})
+        await manager.to_operators("chat_message", guide_chat.operator_message_view(message))
         if manager.is_connected(citizen_id):
             await manager.to_user(citizen_id, "chat_message", view)
         elif (

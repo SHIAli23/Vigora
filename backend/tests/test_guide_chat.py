@@ -5,7 +5,6 @@ from sqlalchemy import select
 
 from app.database import SessionLocal
 from app.models import GuideMessage, GuideQuestion, Incident
-from app.services import guide_chat
 from app.services.guide import GuideResult, analyse_rules
 from app.services.guide_chat import (
     ACK_ANSWER,
@@ -15,7 +14,6 @@ from app.services.guide_chat import (
     OPENING,
     next_question,
     opening_drafts,
-    read_answer,
     read_answer_rules,
 )
 from tests.conftest import auth, login, send_report
@@ -50,21 +48,6 @@ def result_with(open_questions, facts=None) -> GuideResult:
 )
 def test_free_text_is_read_against_the_question(key, text, option):
     assert read_answer_rules(key, text) == option
-
-
-def test_the_text_reader_is_used_only_when_the_rules_give_nothing(monkeypatch):
-    calls = []
-
-    class Reader:
-        def read_answer(self, question_key, options, text):
-            calls.append((question_key, options, text))
-            return "maybe" if "пейка" in text else "yes"
-
-    monkeypatch.setattr(guide_chat, "text_reader", Reader())
-    assert read_answer("breathing", "не") == "no" and calls == []
-    assert read_answer("breathing", "гърдите му се движат") == "yes"
-    assert read_answer("breathing", "лежи на пейката") is None  # not an allowed option
-    assert calls[0] == ("breathing", ["yes", "no", "unknown"], "гърдите му се движат")
 
 
 def test_next_question_puts_danger_first_and_stops_after_four():

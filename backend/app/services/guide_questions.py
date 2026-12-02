@@ -67,7 +67,7 @@ def store(db: Session, incident: Incident, report_id: int | None, result: guide.
     )
 
 
-def _latest(db: Session, incident_id: int, source: str) -> GuideAnalysis | None:
+def latest_analysis(db: Session, incident_id: int, source: str) -> GuideAnalysis | None:
     return db.scalar(
         select(GuideAnalysis)
         .where(GuideAnalysis.incident_id == incident_id, GuideAnalysis.source == source)
@@ -82,13 +82,13 @@ def current_result(db: Session, incident: Incident) -> guide.GuideResult:
     Incidents from before the guide existed have no analysis: they are analysed on the fly.
     """
     answers = incident_answers(db, incident.id)
-    rules_row = _latest(db, incident.id, guide.SOURCE_RULES)
+    rules_row = latest_analysis(db, incident.id, guide.SOURCE_RULES)
     if rules_row is None:
         return guide.analyse_rules(incident.type, incident_text(incident), answers)
     rules = guide.build(
         incident.type, json.loads(rules_row.situations), json.loads(rules_row.facts), frozenset(answers)
     )
-    model_row = _latest(db, incident.id, guide.SOURCE_MODEL)
+    model_row = latest_analysis(db, incident.id, guide.SOURCE_MODEL)
     model = None
     # Only a model answer that is newer than the rules' one counts: after a new report or an
     # answer the rules run at once, and the model's view of the old text is out of date.
