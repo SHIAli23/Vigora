@@ -39,18 +39,54 @@ def level_for(score: float) -> str:
     return LEVELS[-1][1]
 
 
+@dataclass(frozen=True)
+class UrgencySnapshot:
+    """The facts the formula needs, at one moment. Built from a live incident (snapshot_of) or
+    from its history (services/replay), so both give the same score for the same facts."""
+
+    type: str
+    people_affected: int
+    reports_count: int
+    witness_yes: int
+    witness_no: int
+    has_photo: bool
+    photo_levels: tuple[str, ...]  # photo check levels of the photos sent so far
+    status: str
+    created_at: datetime | None
+
+
+def snapshot_of(incident: Incident) -> UrgencySnapshot:
+    """The incident as it is now."""
+    return UrgencySnapshot(
+        type=incident.type,
+        people_affected=incident.people_affected or 0,
+        reports_count=incident.reports_count or 1,
+        witness_yes=incident.witness_yes or 0,
+        witness_no=incident.witness_no or 0,
+        has_photo=bool(incident.has_photo),
+        photo_levels=tuple(check.level for check in incident_photo_checks(incident)),
+        status=incident.status,
+        created_at=incident.created_at,
+    )
+
+
 def calculate(incident: Incident, avg_trust: float, now: datetime) -> Urgency:
     """Calculate the urgency of an incident and explain each part of the score."""
+    return calculate_snapshot(snapshot_of(incident), avg_trust, now)
+
+
+def calculate_snapshot(snap: UrgencySnapshot, avg_trust: float, now: datetime) -> Urgency:
+    """The formula itself, on a snapshot of the facts."""
     parts: list[tuple[str, float]] = []
-    incident_type = get_type(incident.type)
+    incident_type = get_type(snap.type)
 
     parts.append((f"Тип: {incident_type.label}", incident_type.base_score))
 
-    people = incident.people_affected or 0
+    people = snap.people_affected
     if people > 0:
         parts.append((f"Засегнати хора: {people}", PER_PERSON * min(people, MAX_PEOPLE)))
 
-    confirmations = max((incident.reports_count or 1) - 1, 0) + (incident.witness_yes or 0)
+    confirmations = max(snap.reports_count - 1, 0) + snap.witness_yes
     if confirmations > 0:
         parts.append(
             (
@@ -59,23 +95,23 @@ def calculate(incident: Incident, avg_trust: float, now: datetime) -> Urgency:
             )
         )
 
-    if incident.has_photo:
+    if snap.has_photo:
         # A photo counts only if at least one is not suspicious. Photos without a check result
         # (saved before checks existed) count as not suspicious.
-        checks = incident_photo_checks(incident)
-        if checks and all(check.level == LEVEL_WARNING for check in checks):
+        levels = snap.photo_levels
+        if levels and all(level == LEVEL_WARNING for level in levels):
             parts.append(("Снимката е съмнителна", 0))
         else:
             parts.append(("Има снимка", PHOTO_BONUS))
 
     # Waiting adds points only until an operator acts on the incident.
-    if incident.status == STATUS_NEW and incident.created_at is not None:
-        minutes = max((now - incident.created_at).total_seconds() / 60, 0)
+    if snap.status == STATUS_NEW and snap.created_at is not None:
+        minutes = max((now - snap.created_at).total_seconds() / 60, 0)
         wait_points = min(minutes * PER_MINUTE_WAITING, MAX_WAIT_POINTS)
         if wait_points >= 1:
             parts.append((f"Чака {int(minutes)} мин", wait_points))
 
-    denials = incident.witness_no or 0
+    denials = snap.witness_no
     if denials > 0:
         parts.append((f"Отхвърляния от свидетели: {denials}", -PER_DENIAL * denials))
 
