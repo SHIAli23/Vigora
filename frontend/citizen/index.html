@@ -103,9 +103,10 @@
     </div>
 
     <main class="app-main">
-      <h1 id="greeting" class="greeting">Какво се случва?</h1>
+      <h1 id="greeting" class="greeting display rise">Какво се случва?</h1>
 
-      <section class="status-stage" aria-label="Състояние">
+      <p class="eyebrow home-eyebrow rise" id="place-label">Вашето място</p>
+      <section class="status-stage rise" aria-labelledby="place-label">
         <div class="status-card tilt" id="status-card" data-state="pending">
           <div class="radar radar-status" aria-hidden="true">
             <div class="radar-plane"><i></i><i></i><i></i><span class="radar-sweep"></span></div>
@@ -128,13 +129,13 @@
         </div>
       </section>
 
-      <p class="step-label"><span>01</span>Подайте сигнал</p>
-      <p class="hint">Изберете вида на сигнала. Ще го видят операторите на 112 веднага.</p>
+      <p class="eyebrow step-label rise"><span class="step-num">01</span>Подайте сигнал</p>
+      <p class="hint rise">Изберете вида на сигнала. Ще го видят операторите на 112 веднага.</p>
 
       <div id="type-grid" class="type-grid" aria-label="Вид на сигнала"></div>
 
-      <p class="step-label step-label-gap"><span>02</span>Помогнете наблизо</p>
-      <section class="witness-card" aria-labelledby="witness-title">
+      <p class="eyebrow step-label step-label-gap rise"><span class="step-num">02</span>Помогнете наблизо</p>
+      <section class="witness-card rise" aria-labelledby="witness-title">
         <div class="witness-head">
           <span class="witness-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -156,10 +157,10 @@
       </section>
 
       <section class="my-reports" aria-labelledby="my-reports-title">
-        <p class="step-label"><span>03</span>Следете статуса</p>
-        <div class="section-title">
-          <h2 id="my-reports-title">Моите сигнали</h2>
-          <span class="hint" id="my-reports-count"></span>
+        <p class="eyebrow step-label rise"><span class="step-num">03</span>Следете статуса</p>
+        <div class="section-title rise">
+          <h2 id="my-reports-title" class="display">Моите сигнали</h2>
+          <span class="report-count" id="my-reports-count"></span>
         </div>
         <div id="my-reports" class="report-list" aria-live="polite"></div>
       </section>
@@ -171,7 +172,7 @@
     <form id="report-form" class="sheet-body" novalidate>
       <div class="sheet-head">
         <span id="report-icon" class="type-icon sheet-icon" aria-hidden="true"></span>
-        <h2 id="report-title" class="sheet-title">Сигнал</h2>
+        <h2 id="report-title" class="sheet-title display">Сигнал</h2>
         <button type="button" class="sheet-close" data-close aria-label="Затвори">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
@@ -182,20 +183,20 @@
       </a>
 
       <div class="field">
-        <span class="field-label">Къде е?</span>
+        <span class="field-label eyebrow">Къде е?</span>
         <div id="report-map" class="report-map" aria-label="Карта. Преместете маркера на мястото на случая."></div>
         <span class="hint" id="report-place">Плъзнете маркера или докоснете картата.</span>
       </div>
 
       <div class="field">
-        <label for="report-description">Какво виждате?</label>
+        <label for="report-description" class="eyebrow">Какво виждате?</label>
         <textarea id="report-description" name="description" maxlength="500" rows="3"
                   placeholder="Напр. „Мъж е паднал на тротоара и не отговаря“"></textarea>
         <span class="hint counter"><span id="report-count">0</span>/500</span>
       </div>
 
       <div class="field">
-        <span class="field-label" id="people-label">Колко души са засегнати?</span>
+        <span class="field-label eyebrow" id="people-label">Колко души са засегнати?</span>
         <div class="stepper" role="group" aria-labelledby="people-label">
           <button type="button" class="stepper-btn" id="people-minus" aria-label="По-малко">−</button>
           <output id="people-value" aria-live="polite">0</output>
@@ -204,7 +205,7 @@
       </div>
 
       <div class="field">
-        <span class="field-label">Снимка <span class="hint">— по желание, само от безопасно място</span></span>
+        <span class="field-label eyebrow">Снимка <span class="hint">— по желание, само от безопасно място</span></span>
         <input id="report-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"
                capture="environment" class="photo-input">
         <label for="report-photo" class="btn photo-take">
@@ -217,7 +218,7 @@
 
       <p id="report-error" class="error-text hidden" role="alert"></p>
 
-      <button type="submit" class="btn btn-danger btn-block btn-send" id="report-submit">Изпрати сигнала</button>
+      <button type="submit" class="btn btn-primary btn-block btn-send" id="report-submit">Изпрати сигнала</button>
     </form>
   </dialog>
 
@@ -225,7 +226,7 @@
   <dialog id="location-sheet" class="sheet" aria-labelledby="location-title">
     <div class="sheet-body">
       <div class="sheet-head">
-        <h2 id="location-title" class="sheet-title">Къде се намирате?</h2>
+        <h2 id="location-title" class="sheet-title display">Къде се намирате?</h2>
         <button type="button" class="sheet-close" data-close aria-label="Затвори">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
@@ -245,17 +246,17 @@
     <div class="sheet-body">
       <div class="sheet-head">
         <span id="question-icon" class="type-icon sheet-icon" aria-hidden="true"></span>
-        <p class="question-where" id="question-where"></p>
+        <p class="question-where eyebrow" id="question-where"></p>
         <button type="button" class="sheet-close" data-close aria-label="Затвори">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
 
-      <h2 id="question-text" class="question-text"></h2>
+      <h2 id="question-text" class="question-text display"></h2>
       <div id="question-map" class="question-map" aria-hidden="true"></div>
 
       <div class="field">
-        <span class="field-label">Снимка <span class="hint">— по желание, само при „Да“ и само от безопасно място</span></span>
+        <span class="field-label eyebrow">Снимка <span class="hint">— по желание, само при „Да“ и само от безопасно място</span></span>
         <input id="question-photo" type="file" accept="image/jpeg,image/png,image/webp"
                capture="environment" class="photo-input">
         <label for="question-photo" class="btn photo-take">
@@ -270,7 +271,7 @@
 
       <div class="answer-row">
         <button type="button" class="btn btn-answer btn-yes" data-answer="yes">Да, виждам</button>
-        <button type="button" class="btn btn-answer" data-answer="no">Не</button>
+        <button type="button" class="btn btn-outline btn-answer" data-answer="no">Не</button>
       </div>
       <button type="button" class="btn btn-quiet btn-block" data-answer="unsure">Не виждам оттук</button>
       <p class="hint question-timer" id="question-timer" aria-live="off"></p>

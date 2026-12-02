@@ -462,6 +462,11 @@ a.wordmark {
   transform: translateX(100%);
 }
 
+/* A glow card that also rises in keeps both transitions. */
+.glow-card.rise {
+  transition: opacity 0.5s var(--ease-out), transform 0.5s var(--ease-out), border-color 0.3s, box-shadow 0.3s;
+}
+
 /* A thin orange bar along the top while the first data loads:
    <div class="loadbar" role="progressbar" aria-label="Зареждане"></div>, hidden with .hidden. */
 .loadbar {

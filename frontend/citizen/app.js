@@ -112,6 +112,7 @@
     resetChat();
     listRequest++; // drop a list that is still loading
     reportList.innerHTML = "";
+    shownReports = null;
     reportCount.textContent = "";
     form.reset();
     appScreen.classList.add("hidden");
@@ -163,7 +164,7 @@
     grid.innerHTML = meta.types
       .map(function (t) {
         return (
-          '<button type="button" class="type-tile" data-type="' + Vigora.escapeHtml(t.key) +
+          '<button type="button" class="type-tile glow-card rise" data-type="' + Vigora.escapeHtml(t.key) +
           '" style="--type-color:' + Vigora.escapeHtml(t.color) + '">' +
           (t.life_threatening ? '<span class="type-urgent">спешно</span>' : "") +
           '<span class="type-icon" aria-hidden="true">' + typeIconHtml(t) + "</span>" +
@@ -172,9 +173,7 @@
         );
       })
       .join("");
-    grid.querySelectorAll(".type-tile").forEach(function (tile) {
-      addTilt(tile, 16);
-    });
+    Vigora.reveal(grid); // the tiles rise in one by one
   }
 
   async function loadTypes() {
@@ -384,6 +383,7 @@
   var reportList = document.getElementById("my-reports");
   var reportCount = document.getElementById("my-reports-count");
   var listRequest = 0; // only the newest load may draw the list
+  var shownReports = null; // ids already drawn; null until the list is drawn the first time
 
   function statusPillClass(status) {
     if (status === "resolved") return "pill pill-green";
@@ -402,7 +402,18 @@
       if (status === "resolved" && i === reached) state = "done";
       return '<i class="' + state + '"></i>';
     }).join("");
-    return '<div class="report-track' + (stopped ? " stopped" : "") + '" aria-hidden="true">' + steps + "</div>";
+    var progress = Math.max(0, reached) / (TRACK.length - 1); // how far the orange line reaches
+    return '<div class="report-track' + (stopped ? " stopped" : "") + '" style="--progress:' + progress +
+      '" aria-hidden="true">' + steps + "</div>";
+  }
+
+  // Motion of a card: the first list rises in; later, a new report drops in and a card whose
+  // status just changed slides in again. The other cards stay still when the list is redrawn.
+  function reportMotion(report, highlightId) {
+    if (!shownReports) return " rise";
+    if (report.incident_id === highlightId) return " changed";
+    if (!shownReports[report.id]) return " is-new";
+    return "";
   }
 
   function reportHtml(report, highlightId) {
@@ -410,7 +421,7 @@
     var meta = Vigora.timeAgo(report.created_at);
     if (report.confirmations > 0) meta += ", потвърден от " + Vigora.people(report.confirmations);
     return (
-      '<article class="report-item' + (report.incident_id === highlightId ? " changed" : "") + '"' +
+      '<article class="report-item' + reportMotion(report, highlightId) + '"' +
       (type ? ' style="--type-color:' + Vigora.escapeHtml(type.color) + '"' : "") + ">" +
       '<div class="report-top">' +
       '<span class="report-type">' + Vigora.escapeHtml(report.type_label) + "</span>" +
@@ -441,6 +452,9 @@
       reportList.innerHTML = reports.length
         ? reports.map(function (r) { return reportHtml(r, highlightId); }).join("")
         : '<p class="report-empty">Още нямате подадени сигнали.</p>';
+      shownReports = {};
+      reports.forEach(function (r) { shownReports[r.id] = true; });
+      Vigora.reveal(reportList);
       if (chat) {
         var shown = findReport(chat.reportId);
         if (shown) setChatClosed(OPEN_STATUSES.indexOf(shown.status) === -1);
@@ -1207,6 +1221,7 @@
     loginScreen.classList.add("hidden");
     appScreen.classList.remove("hidden");
     renderGreeting();
+    Vigora.reveal(appScreen);
     loadTypes();
     setConnection(false);
     connLabel.textContent = "Свързване…";
