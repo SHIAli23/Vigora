@@ -12,6 +12,7 @@ from app.deps import require_role
 from app.models import OPEN_STATUSES, OPERATOR, Incident, Team, User
 from app.schemas import AssignIn
 from app.services.assignment import rank_teams
+from app.services.replay import build_replay
 from app.services.incidents import (
     IncidentError,
     assign_team,
@@ -81,6 +82,16 @@ async def _after_change(db: Session, incident: Incident, teams: list[Team | None
     for team in {team for team in teams if team is not None}:
         await notify.team_changed(team)
     return incident_summary(incident, now)
+
+
+@router.get("/{incident_id}/replay")
+def get_replay(
+    incident_id: int,
+    user: User = Depends(require_role(OPERATOR)),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """The incident's full story as ordered moments, for open and closed incidents."""
+    return build_replay(db, _get_incident(db, incident_id))
 
 
 @router.get("/{incident_id}")
