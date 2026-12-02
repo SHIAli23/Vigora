@@ -31,7 +31,8 @@
 <body data-app="citizen">
 
   <!-- Login and registration -->
-  <main id="login-screen" class="login-page hidden">
+  <main id="login-screen" class="login-page hidden" aria-labelledby="login-title">
+    <div class="login-giant display" aria-hidden="true">Vig<span>o</span>ra</div>
     <div class="login-card">
       <button type="button" class="theme-toggle" data-theme-toggle aria-label="Светла тема" title="Светла тема">
         <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
@@ -42,9 +43,10 @@
         <span class="radar-core"></span>
       </div>
       <a class="wordmark" href="/" aria-label="Vigora — начална страница">Vig<em>o</em>ra</a>
-      <p class="app-name">Граждани</p>
+      <p class="app-name eyebrow rise">Граждани</p>
+      <h1 class="login-title display rise" id="login-title">Вход за граждани</h1>
 
-      <form id="login-form" novalidate>
+      <form id="login-form" class="rise" novalidate>
         <div class="field hidden" id="full-name-field">
           <label for="full_name">Име и фамилия</label>
           <input id="full_name" name="full_name" autocomplete="name" maxlength="100">
@@ -62,11 +64,11 @@
         <button type="submit" class="btn btn-primary btn-block" id="login-submit">Вход</button>
       </form>
 
-      <button type="button" class="btn btn-quiet btn-block mode-toggle" id="mode-toggle">
+      <button type="button" class="btn btn-outline btn-block mode-toggle rise" id="mode-toggle">
         Нямате акаунт? Регистрация
       </button>
 
-      <div class="demo-accounts" id="demo-accounts">
+      <div class="demo-accounts rise" id="demo-accounts">
         <p class="hint">Демо акаунти. Отворете различни раздели за различни хора.</p>
         <div class="demo-list">
           <button type="button" data-demo-user="citizen1" data-demo-pass="citizen123">Иван</button>

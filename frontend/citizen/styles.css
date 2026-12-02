@@ -259,6 +259,7 @@ body[data-app="citizen"]::after {
 }
 
 .radar-login {
+  margin: -6px 0 8px -24px; /* left, in line with the logo and the title */
   transform: translateZ(40px);
 }
 

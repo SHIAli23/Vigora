@@ -437,6 +437,55 @@
     if (event.key === THEME_KEY) applyTheme(storedTheme() || systemTheme());
   });
 
+  // ---------- Reveal ----------
+  //
+  // Elements with .rise fade and rise in once, when they come into view. Call
+  // Vigora.reveal(root) after a render that adds content; elements already seen are skipped.
+  // Elements that appear together are staggered by 60 ms each (capped, so long lists stay quick).
+
+  var reducedMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  var revealObserver = null;
+  var RISE_STEP = 60;
+  var RISE_MAX_STEPS = 8;
+
+  function showRise(element, delay) {
+    if (delay) {
+      element.style.transitionDelay = delay + "ms";
+      // Clear the delay afterwards, so later hover transitions on the element are not slowed.
+      setTimeout(function () { element.style.transitionDelay = ""; }, delay + 600);
+    }
+    element.classList.add("is-in");
+  }
+
+  function reveal(root) {
+    root = root || document;
+    if (!root.querySelectorAll) return;
+    var items = Array.prototype.slice.call(root.querySelectorAll(".rise:not(.is-in):not([data-rise])"));
+    if (root.matches && root.matches(".rise:not(.is-in):not([data-rise])")) items.unshift(root);
+    if (!items.length) return;
+
+    if ((reducedMotion && reducedMotion.matches) || !("IntersectionObserver" in window)) {
+      items.forEach(function (element) { element.classList.add("is-in"); });
+      return;
+    }
+
+    if (!revealObserver) {
+      revealObserver = new IntersectionObserver(function (entries) {
+        var index = 0;
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          revealObserver.unobserve(entry.target);
+          showRise(entry.target, Math.min(index, RISE_MAX_STEPS) * RISE_STEP);
+          index++;
+        });
+      });
+    }
+    items.forEach(function (element) {
+      element.setAttribute("data-rise", "");
+      revealObserver.observe(element);
+    });
+  }
+
   // ---------- Map ----------
 
   // OpenStreetMap tiles, as they are in the light theme. In the dark theme vigora.css darkens
@@ -526,6 +575,7 @@
     setTheme: setTheme,
     toggleTheme: toggleTheme,
     onThemeChange: onThemeChange,
+    reveal: reveal,
   };
 
   window.Vigora = Vigora;
@@ -535,4 +585,11 @@
   applyTheme(
     document.documentElement.hasAttribute("data-theme") ? getTheme() : storedTheme() || systemTheme()
   );
+
+  // Whatever is in the page from the start rises in without a call from the app.
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { reveal(document); });
+  } else {
+    reveal(document);
+  }
 })();

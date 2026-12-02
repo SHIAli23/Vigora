@@ -27,16 +27,18 @@
 <body data-app="operator">
 
   <!-- Login -->
-  <main id="login-screen" class="login-page hidden">
+  <main id="login-screen" class="login-page hidden" aria-labelledby="login-title">
+    <div class="login-giant display" aria-hidden="true">Vig<span>o</span>ra</div>
     <div class="login-card">
       <button type="button" class="theme-toggle" data-theme-toggle aria-label="Светла тема" title="Светла тема">
         <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
         <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
       <a class="wordmark" href="/" aria-label="Vigora — начална страница">Vig<em>o</em>ra</a>
-      <p class="app-name">Оператор 112</p>
+      <p class="app-name eyebrow rise">Оператор 112</p>
+      <h1 class="login-title display rise" id="login-title">Вход за оператори</h1>
 
-      <form id="login-form" novalidate>
+      <form id="login-form" class="rise" novalidate>
         <div class="field">
           <label for="username">Потребителско име</label>
           <input id="username" name="username" autocomplete="username" autocapitalize="none"
@@ -50,7 +52,7 @@
         <button type="submit" class="btn btn-primary btn-block">Вход</button>
       </form>
 
-      <div class="demo-accounts">
+      <div class="demo-accounts rise">
         <p class="hint">Демо акаунт</p>
         <div class="demo-list">
           <button type="button" data-demo-user="operator" data-demo-pass="operator123">Оператор 112</button>

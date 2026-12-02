@@ -11,6 +11,7 @@
   var submitButton = document.getElementById("login-submit");
   var modeToggle = document.getElementById("mode-toggle");
   var demoAccounts = document.getElementById("demo-accounts");
+  var loginTitle = document.getElementById("login-title");
   var connLabel = document.getElementById("conn");
 
   var registering = false;
@@ -55,6 +56,7 @@
     fullNameField.classList.toggle("hidden", !register);
     demoAccounts.classList.toggle("hidden", register);
     submitButton.textContent = register ? "Регистрация" : "Вход";
+    loginTitle.textContent = register ? "Регистрация" : "Вход за граждани";
     modeToggle.textContent = register ? "Имате акаунт? Вход" : "Нямате акаунт? Регистрация";
     form.elements.password.autocomplete = register ? "new-password" : "current-password";
     showError("");
@@ -114,6 +116,7 @@
     form.reset();
     appScreen.classList.add("hidden");
     loginScreen.classList.remove("hidden");
+    Vigora.reveal(loginScreen);
   });
 
   // ---------- Home ----------
@@ -1221,5 +1224,6 @@
   } else {
     if (session) Vigora.setSession(null);
     loginScreen.classList.remove("hidden");
+    Vigora.reveal(loginScreen);
   }
 })();

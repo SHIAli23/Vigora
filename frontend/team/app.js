@@ -39,6 +39,7 @@
     document.getElementById("login-form").reset();
     appScreen.classList.add("hidden");
     loginScreen.classList.remove("hidden");
+    Vigora.reveal(loginScreen);
   });
 
   function setConnection(online) {
@@ -256,5 +257,6 @@
   } else {
     if (session) Vigora.setSession(null);
     loginScreen.classList.remove("hidden");
+    Vigora.reveal(loginScreen);
   }
 })();

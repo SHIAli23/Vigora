@@ -7,7 +7,7 @@
  * The theme is chosen by a tiny script in each page's <head> before the page is drawn.
  */
 
-@import url("https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600;700&subset=cyrillic,latin&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600;700&subset=cyrillic,latin&display=swap");
 
 :root {
   color-scheme: dark;
@@ -57,7 +57,9 @@
   --shadow-lift: var(--edge), 0 2px 4px rgba(0, 0, 0, 0.6), 0 24px 48px rgba(0, 0, 0, 0.55);
 
   --font: "Onest", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Unbounded", "Onest", system-ui, sans-serif;
+  --font-display: "Unbounded", "Onest", system-ui, sans-serif; /* the "Vig(o)ra" logo only */
+  --font-title: "Oswald", "Onest", system-ui, sans-serif; /* big headings and numbers, in capitals */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* ----- Theme variables: everything below is redefined for the light theme ----- */
 
@@ -366,35 +368,129 @@ a.wordmark {
   text-decoration: none;
 }
 
-.login-card a.wordmark {
-  display: block;
-}
-
 /* An orange "o" is optional: <span class="wordmark">Vig<em>o</em>ra</span> */
 .wordmark em {
   font-style: normal;
   color: var(--orange);
 }
 
-/* A small label with a dot, used above headings: <span class="eyebrow">Как работи</span> */
+/* A small label with an orange dot, used above headings: <p class="eyebrow">Как работи</p> */
 .eyebrow {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  color: var(--ink-soft);
+  gap: 12px;
+  margin: 0;
+  color: var(--ink-faint);
   font-size: 13px;
   font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
 }
 
 .eyebrow::before {
   content: "";
-  width: 6px;
-  height: 6px;
+  flex: none;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--orange);
+}
+
+/* Big headings, screen titles and big numbers: Oswald in capitals. */
+.display {
+  font-family: var(--font-title);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+/* Numbered steps: an orange "01", "02"... Large text, so the orange keeps 3:1 in both themes. */
+.num-index {
+  font-family: var(--font-title);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--orange);
+}
+
+/* Content that rises in once. Vigora.reveal(root) adds .is-in when it comes into view. */
+.rise {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.5s var(--ease-out), transform 0.5s var(--ease-out);
+}
+
+.rise.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* A card with a thin border that turns orange on hover, with a soft orange sweep. */
+.glow-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  transition: border-color 0.3s, transform 0.25s var(--ease-out), box-shadow 0.3s;
+}
+
+.glow-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 30%, var(--orange-soft) 50%, transparent 70%);
+  transform: translateX(-100%);
+  transition: transform 0.7s var(--ease-out);
+  pointer-events: none;
+}
+
+.glow-card:hover,
+.glow-card:focus-within {
+  border-color: var(--orange-line-strong);
+  box-shadow: 0 16px 40px -24px var(--orange-glow);
+}
+
+.glow-card:hover {
+  transform: translateY(-2px);
+}
+
+.glow-card:hover::after {
+  transform: translateX(100%);
+}
+
+/* A thin orange bar along the top while the first data loads:
+   <div class="loadbar" role="progressbar" aria-label="Зареждане"></div>, hidden with .hidden. */
+.loadbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10001;
+  height: 2px;
+  overflow: hidden;
+  background: var(--orange-soft);
+  pointer-events: none;
+}
+
+.loadbar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: var(--orange);
+  box-shadow: 0 0 12px var(--orange-glow);
+  animation: vigora-loadbar 1.1s var(--ease-out) infinite;
+}
+
+@keyframes vigora-loadbar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
 }
 
 /* A glass card with depth, used by the login card and the apps. */
@@ -424,7 +520,7 @@ a.wordmark {
   text-decoration: none;
   cursor: pointer;
   box-shadow: var(--edge);
-  transition: background-color 0.15s, border-color 0.15s, transform 0.12s;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.2s var(--ease-out), box-shadow 0.3s;
 }
 
 .btn:hover {
@@ -453,6 +549,24 @@ a.wordmark {
 .btn-primary:hover {
   border-color: var(--orange-bright);
   background: var(--orange-bright);
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 12px 32px -12px var(--orange-glow);
+}
+
+/* Secondary: an outlined pill. */
+.btn-outline {
+  background: transparent;
+  border-color: var(--line-strong);
+  box-shadow: none;
+  color: var(--ink);
+}
+
+.btn-outline:hover {
+  background: transparent;
+  border-color: var(--orange);
 }
 
 .btn-danger {
@@ -597,26 +711,63 @@ a.wordmark {
 
 /* ---------- Login ---------- */
 
+/* The start page look: orange glow, a huge faint "VIGORA" behind the card, a big Oswald title.
+   <div class="login-giant display" aria-hidden="true">Vig<span>o</span>ra</div> */
 .login-page {
+  position: relative;
   min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px 16px;
+  overflow: hidden;
   perspective: 1200px;
+  isolation: isolate;
+}
+
+/* Extra orange light behind the card, on top of the corner glows of the page. */
+.login-page::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 55% 45% at 90% 0%, var(--canvas-glow), transparent 70%),
+    radial-gradient(ellipse 45% 40% at 0% 100%, var(--orange-glow-soft), transparent 70%);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.login-giant {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  color: var(--orange);
+  font-size: clamp(120px, 28vw, 440px);
+  line-height: 0.78;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0.08;
+  transform: translateY(8%);
+  pointer-events: none;
+  user-select: none;
 }
 
 .login-card {
   position: relative;
   width: 100%;
-  max-width: 400px;
+  max-width: 440px;
   margin: 0 auto;
-  padding: 36px 28px 28px;
+  padding: 36px 32px 28px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow);
-  animation: vigora-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  box-shadow: var(--shadow), 0 40px 80px -48px var(--orange-glow);
+  animation: vigora-fade 0.5s var(--ease-out);
 }
 
 /* A thin orange line along the top edge. */
@@ -631,20 +782,36 @@ a.wordmark {
 }
 
 .login-card .wordmark {
-  font-size: 30px;
-  text-align: center;
-  margin-bottom: 2px;
+  font-size: 26px;
+  margin-bottom: 28px;
 }
 
-.login-card .app-name {
-  text-align: center;
-  color: var(--ink-soft);
+.login-card a.wordmark {
+  display: inline-block;
+}
+
+.login-card .eyebrow {
+  margin-bottom: 14px;
+}
+
+.login-title {
   margin: 0 0 26px;
-  font-size: 15px;
+  color: var(--ink);
+  font-size: clamp(38px, 10vw, 52px);
+}
+
+/* The app name as an eyebrow; the class stays for older markup. */
+.login-card .app-name {
+  margin: 0 0 14px;
 }
 
 .login-card .error-text {
   margin: 0 0 12px;
+}
+
+.login-card .btn-primary {
+  min-height: 48px;
+  margin-top: 6px;
 }
 
 .demo-accounts {
@@ -663,22 +830,41 @@ a.wordmark {
   gap: 8px;
 }
 
+/* Demo accounts as small outlined chips. */
 .demo-list button {
-  min-height: 34px;
+  min-height: 36px;
   padding: 4px 14px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--tint-base) 4%, transparent);
+  background: transparent;
   color: var(--ink);
   font: inherit;
   font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
-  transition: border-color 0.15s, background-color 0.15s, color 0.15s, box-shadow 0.2s;
+  transition: border-color 0.2s, color 0.2s, transform 0.2s var(--ease-out), box-shadow 0.3s;
 }
 
 .demo-list button:hover {
-  border-color: color-mix(in srgb, var(--orange) 60%, transparent);
+  border-color: var(--orange);
   color: var(--orange-text);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -14px var(--orange-glow);
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    padding: 28px 20px 22px;
+  }
+}
+
+@keyframes vigora-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes vigora-rise {
@@ -877,6 +1063,27 @@ html:not([data-theme="light"]) .leaflet-tile-pane {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* No rise, lift or sweep; the loading bar stands still. */
+  .rise {
+    opacity: 1;
+    transform: none;
+  }
+
+  .glow-card:hover,
+  .btn-primary:hover:not(:disabled),
+  .demo-list button:hover {
+    transform: none;
+  }
+
+  .glow-card::after {
+    display: none;
+  }
+
+  .loadbar::before {
+    width: 100%;
+    animation: none;
   }
 }
 

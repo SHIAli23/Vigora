@@ -41,6 +41,7 @@
     document.getElementById("login-form").reset();
     panel.classList.add("hidden");
     loginScreen.classList.remove("hidden");
+    Vigora.reveal(loginScreen);
   });
 
   function setConnection(online) {
@@ -1216,5 +1217,6 @@
   } else {
     if (session) Vigora.setSession(null);
     loginScreen.classList.remove("hidden");
+    Vigora.reveal(loginScreen);
   }
 })();
