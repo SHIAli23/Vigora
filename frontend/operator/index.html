@@ -91,8 +91,8 @@
 
     <section class="queue" aria-labelledby="queue-title">
       <div class="column-head">
-        <h2 id="queue-title">Сигнали по спешност</h2>
-        <span class="hint" id="queue-count"></span>
+        <h2 id="queue-title" class="eyebrow">Сигнали по спешност</h2>
+        <span class="column-count" id="queue-count"></span>
       </div>
       <div id="queue-list" class="queue-list"></div>
     </section>
@@ -143,7 +143,7 @@
   <dialog id="replay" class="replay" aria-labelledby="replay-title">
     <div class="replay-head">
       <div class="replay-title">
-        <h2 id="replay-title">Повторение</h2>
+        <h2 id="replay-title" class="display">Повторение</h2>
         <p id="replay-subtitle" class="hint"></p>
       </div>
       <button type="button" class="detail-close" id="replay-close" aria-label="Затвори повторението">
@@ -180,7 +180,7 @@
         </dl>
         <div class="replay-urgency">
           <div class="replay-urgency-head">
-            <span class="replay-urgency-title">Спешност</span>
+            <span class="replay-urgency-title eyebrow">Спешност</span>
             <span id="replay-level" class="pill">—</span>
           </div>
           <svg id="replay-line" class="replay-line" viewBox="0 0 300 120" role="img"

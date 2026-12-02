@@ -47,7 +47,9 @@ body[data-app="operator"] {
   min-height: 64px;
   padding: 10px 20px;
   border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, var(--bar-top), var(--bar-bottom));
+  background:
+    radial-gradient(ellipse 40% 140% at 100% 0%, var(--orange-glow-soft), transparent 70%),
+    linear-gradient(180deg, var(--bar-top), var(--bar-bottom));
 }
 
 .brand {
@@ -64,16 +66,18 @@ body[data-app="operator"] {
 .brand-role {
   padding-left: 12px;
   border-left: 1px solid var(--line-strong);
-  color: var(--ink-soft);
-  font-size: 14px;
-  font-weight: 600;
+  color: var(--ink-faint);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
 }
 
+/* The counters: thin lines between them, a small eyebrow label and an Oswald number. */
 .stats {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
-  gap: 6px;
   margin: 0;
   min-width: 0;
 }
@@ -81,30 +85,42 @@ body[data-app="operator"] {
 .stat {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 96px;
-  padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--tint-base) 2%, transparent);
+  padding: 4px 16px;
+  border-left: 1px solid var(--line);
+  border-radius: 8px;
 }
 
 .stat dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: var(--ink-faint);
   font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-weight: 500;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+.stat dt::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--orange);
 }
 
 .stat dd {
   margin: 0;
   color: var(--ink);
-  font-size: 18px;
-  font-weight: 700;
+  font-family: var(--font-title);
+  font-size: 24px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  line-height: 1.25;
+  line-height: 1.1;
 }
 
 .stat dd.changed {
@@ -113,8 +129,12 @@ body[data-app="operator"] {
 
 /* Critical incidents are the one place the bar turns red. */
 .stat.alert {
-  border-color: color-mix(in srgb, var(--red) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--red) 55%, transparent);
   background: var(--red-soft);
+}
+
+.stat.alert dt::before {
+  background: var(--red);
 }
 
 .stat.alert dt,
@@ -173,8 +193,16 @@ body[data-app="operator"] {
 
 .column-head h2 {
   margin: 0;
-  font-size: 16px;
-  letter-spacing: -0.01em;
+}
+
+/* The number of incidents, in Oswald. */
+.column-count {
+  color: var(--ink);
+  font-family: var(--font-title);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .queue-list {
@@ -225,6 +253,8 @@ body[data-app="operator"] {
 }
 
 .ticket:hover {
+  border-color: var(--orange-line);
+  border-left-color: var(--level);
   background: var(--surface-3);
 }
 
@@ -238,6 +268,21 @@ body[data-app="operator"] {
   border-left-color: var(--level);
   background: color-mix(in srgb, var(--orange) 7%, var(--surface));
   box-shadow: 0 0 0 1px var(--orange);
+}
+
+/* A new incident drops in with a short orange glow. */
+.ticket.is-new {
+  animation: ticket-drop 0.35s var(--ease-out), ticket-glow 1.2s ease-out;
+}
+
+@keyframes ticket-drop {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ticket-glow {
+  0% { box-shadow: 0 0 0 2px var(--orange), 0 0 24px -4px var(--orange-glow); }
+  100% { box-shadow: 0 0 0 0 transparent; }
 }
 
 /* Briefly highlighted after a live change. */
@@ -262,17 +307,21 @@ body[data-app="operator"] {
   color: var(--level-text, var(--level));
 }
 
+/* The urgency score in Oswald, the level word under it. */
 .ticket-score b {
-  font-size: 24px;
-  font-weight: 800;
+  font-family: var(--font-title);
+  font-size: 28px;
+  font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
 .ticket-score small {
-  margin-top: 3px;
-  font-size: 11px;
+  margin-top: 4px;
+  font-size: 10px;
   font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .ticket-body {
@@ -334,6 +383,10 @@ body[data-app="operator"] {
 }
 
 .legend {
+  /* Dark in both themes, so the text colors are fixed here. */
+  --tint-base: #ffffff;
+  --orange-text: #f4ae52;
+  --marker-bg: #0b0806;
   position: absolute;
   left: 12px;
   bottom: 24px;
@@ -343,13 +396,12 @@ body[data-app="operator"] {
   gap: 6px 14px;
   max-width: calc(100% - 24px);
   padding: 9px 12px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 12px;
-  background: var(--floating-bg);
-  color: var(--ink-soft);
+  background: rgba(16, 12, 10, 0.92);
+  color: #d6d2ce;
   font-size: 12px;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
 }
 
 .legend:empty {
@@ -440,8 +492,12 @@ body[data-app="operator"] {
 }
 
 .detail-empty h2 {
-  margin: 0 0 6px;
-  font-size: 18px;
+  margin: 0 0 8px;
+  font-family: var(--font-title);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: uppercase;
 }
 
 .detail-empty .hint {
@@ -456,6 +512,16 @@ body[data-app="operator"] {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+}
+
+/* Another incident opened: the panel slides in, short so it never holds anything up. */
+.detail-body.slide-in {
+  animation: detail-slide 0.3s var(--ease-out);
+}
+
+@keyframes detail-slide {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: none; }
 }
 
 .detail-loading {
@@ -487,7 +553,7 @@ body[data-app="operator"] {
 }
 
 .detail-score b {
-  font-size: 32px;
+  font-size: 38px;
 }
 
 .detail-title {
@@ -497,8 +563,12 @@ body[data-app="operator"] {
 
 .detail-title h2 {
   margin: 0;
-  font-size: 19px;
-  letter-spacing: -0.01em;
+  font-family: var(--font-title);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0;
+  text-transform: uppercase;
 }
 
 .detail-title p {
@@ -528,17 +598,30 @@ body[data-app="operator"] {
 }
 
 .detail-section {
-  padding: 14px 18px;
+  padding: 16px 18px;
   border-bottom: 1px solid var(--line);
 }
 
+/* Section titles as eyebrows: an orange dot and the title in capitals. */
 .detail-section h3 {
-  margin: 0 0 10px;
-  color: var(--ink-soft);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  color: var(--ink-faint);
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 500;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
+}
+
+.detail-section h3::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--orange);
 }
 
 .detail-section .hint {
@@ -576,6 +659,12 @@ body[data-app="operator"] {
   padding-top: 8px;
   color: var(--ink);
   font-weight: 700;
+}
+
+.breakdown tr.total td.num {
+  font-family: var(--font-title);
+  font-size: 20px;
+  font-weight: 600;
 }
 
 /* Witnesses */
@@ -620,19 +709,25 @@ body[data-app="operator"] {
   list-style: none;
 }
 
+/* Team cards (.glow-card): the border turns orange on hover with a soft sweep. */
 .candidate {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
   margin-bottom: 6px;
-  border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface-2);
 }
 
+.candidate > * {
+  position: relative;
+  z-index: 1; /* above the sweep */
+}
+
+/* The recommended team: an orange border and the orange "Изпрати" pill. */
 .candidate.preferred {
-  border-color: color-mix(in srgb, var(--orange) 50%, transparent);
+  border-color: var(--orange-line-strong);
   background: color-mix(in srgb, var(--orange) 6%, var(--surface));
 }
 
@@ -950,8 +1045,22 @@ body[data-app="operator"] {
 }
 
 .confirm h2 {
-  margin: 0 0 8px;
-  font-size: 19px;
+  margin: 0 0 10px;
+  font-family: var(--font-title);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.confirm[open],
+.replay[open] {
+  animation: panel-rise 0.3s var(--ease-out);
+}
+
+@keyframes panel-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
 }
 
 .confirm p {
@@ -1106,10 +1215,31 @@ body[data-app="operator"] {
 
 .guide-steps ol {
   margin: 0;
-  padding: 0 14px 10px 32px;
+  padding: 0 14px 6px;
   color: var(--ink);
   font-size: 13px;
   line-height: 1.5;
+  list-style: none;
+  counter-reset: guide-step;
+}
+
+/* Numbered as orange "01", "02"..., with thin lines between them. */
+.guide-steps li {
+  position: relative;
+  padding: 7px 0 7px 34px;
+  border-top: 1px solid var(--line);
+  counter-increment: guide-step;
+}
+
+.guide-steps li::before {
+  content: counter(guide-step, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 6px;
+  color: var(--orange-text);
+  font-family: var(--font-title);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .guide-subtitle {
@@ -1217,7 +1347,7 @@ body[data-app="operator"] {
 
 .replay-title h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: 30px;
 }
 
 .replay-title p {
@@ -1249,9 +1379,11 @@ body[data-app="operator"] {
 }
 
 .replay-clock {
-  min-width: 52px;
-  font-size: 18px;
-  font-weight: 700;
+  min-width: 60px;
+  font-family: var(--font-title);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1338,24 +1470,27 @@ body[data-app="operator"] {
 }
 
 .replay-counters div {
-  padding: 8px 10px;
+  padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--surface-2);
 }
 
 .replay-counters dt {
   color: var(--ink-faint);
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 500;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
 .replay-counters dd {
-  margin: 2px 0 0;
-  font-size: 14px;
+  margin: 4px 0 0;
+  font-family: var(--font-title);
+  font-size: 20px;
   font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
 .replay-urgency-head {
@@ -1366,9 +1501,7 @@ body[data-app="operator"] {
 }
 
 .replay-urgency-title {
-  color: var(--ink-soft);
   font-size: 12px;
-  font-weight: 700;
 }
 
 .replay-line {
@@ -1430,6 +1563,7 @@ body[data-app="operator"] {
   min-height: 40px;
   padding: 6px 8px;
   border: 1px solid transparent;
+  border-bottom-color: var(--line);
   border-radius: 10px;
   background: none;
   color: var(--ink-faint);
@@ -1450,10 +1584,12 @@ body[data-app="operator"] {
 }
 
 .replay-moment:hover {
-  border-color: var(--line-strong);
+  border-color: var(--orange-line);
 }
 
 .replay-moment-time {
+  font-family: var(--font-title);
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
@@ -1588,6 +1724,29 @@ body[data-app="operator"] {
   font-size: 14px;
 }
 
+/* Messages from others: dark with a thin line; the operator's own are orange (vigora.css). */
+.op-chat-list .chat-msg:not(.mine) .chat-bubble {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+/* New messages rise in, briefly. */
+.op-chat-list .chat-msg.is-new {
+  animation: panel-rise 0.3s var(--ease-out);
+}
+
+/* The citizen's steps as orange "01", "02"... */
+.op-chat-list .chat-steps li::before {
+  content: counter(chat-step, decimal-leading-zero);
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  font-family: var(--font-title);
+  font-size: 15px;
+  font-weight: 600;
+}
+
 .op-chat-list .chat-steps {
   font-size: 14px;
 }
@@ -1610,4 +1769,16 @@ body[data-app="operator"] {
   width: 44px;
   height: 44px;
   min-height: 44px;
+}
+
+/* ---------- Less motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket.is-new,
+  .detail-body.slide-in,
+  .confirm[open],
+  .replay[open],
+  .op-chat-list .chat-msg.is-new {
+    animation: none;
+  }
 }

@@ -84,12 +84,13 @@
     </header>
 
     <main class="team-main">
-      <div id="loading" class="team-loading" role="status">Зареждане…</div>
+      <div id="loading" class="team-loading" role="status"><span class="loadbar" aria-hidden="true"></span>Зареждане…</div>
 
       <!-- No active task -->
       <section id="idle" class="idle hidden" aria-live="polite">
+        <div class="idle-giant display" aria-hidden="true">Vig<span>o</span>ra</div>
         <div class="idle-ring" aria-hidden="true"><span>свободен</span></div>
-        <h1>Няма активна задача</h1>
+        <h1 class="display">Няма активна задача</h1>
         <p>Новата задача ще се появи тук веднага, когато операторът на 112 ви изпрати.</p>
       </section>
 
