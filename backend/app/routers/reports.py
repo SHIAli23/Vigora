@@ -23,7 +23,7 @@ from app.models import CITIZEN, Report, User
 from app.realtime import manager
 from app.rules import INCIDENT_TYPES, get_type
 from app.services.geo import is_valid_point
-from app.services import guide_model, guide_questions, photo_model, photo_origin
+from app.services import guide_chat, guide_model, guide_questions, photo_model, photo_origin
 from app.services.guide_analysis import analyze_with_model
 from app.services.incidents import STATUS_LABELS, add_event, iso, submit_report
 from app.services.photo_analysis import analyze_photo
@@ -75,6 +75,8 @@ async def send_report(
     )
     # The situation guide: the steps go back to the citizen at once.
     guide_result = guide_questions.run_rules(db, incident, report.id, now)
+    # The chat behind the guide starts at once: a fixed line, the steps and the first question.
+    chat = guide_chat.open_chat(db, report, guide_result, now)
     requests = []
     if is_new:
         witnesses = find_witnesses(incident, manager.locations.fresh(now), {user.id})
@@ -87,6 +89,7 @@ async def send_report(
         incident, now, event="incident.created" if is_new else "incident.updated"
     )
     await notify.witness_questions(incident, requests)
+    await notify.chat_messages(chat, user.id)
     if guide_model.is_available():
         # The language model reads the text after the response is sent; the rules' steps are already shown.
         background.add_task(analyze_with_model, incident.id, report.id)

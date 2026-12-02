@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     max_photo_mb: int = 5
     report_limit_count: int = 5
     report_limit_minutes: int = 10
+    # Messages a citizen can write in the guide chat per window (taps on answers count too).
+    chat_limit_count: int = 20
+    chat_limit_minutes: int = 5
     seed_demo_data: bool = True
     frontend_dir: Path = PROJECT_DIR / "frontend"
 

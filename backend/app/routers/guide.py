@@ -10,7 +10,7 @@ from app.database import get_db, utcnow
 from app.deps import require_role
 from app.models import CITIZEN, OPERATOR, GuideQuestion, Incident, User
 from app.schemas import GuideAnswerIn, GuideAskIn
-from app.services import guide_model, guide_questions
+from app.services import guide_chat, guide_model, guide_questions
 from app.services.guide_analysis import analyze_with_model
 from app.services.guide_questions import GuideError
 
@@ -51,9 +51,11 @@ async def ask_question(
         row = guide_questions.ask(db, incident, user, body.key, body.report_id, now)
     except GuideError as error:
         raise HTTPException(error.status_code, str(error)) from error
+    message = guide_chat.operator_question(db, row, now)  # the same question in the chat
     db.commit()
 
     await notify.guide_question(row, row.report.user_id)
+    await notify.chat_messages([message], row.report.user_id)
     view = guide_questions.guide_view(db, incident)
     await notify.guide_updated(view)
     await notify.incident_changed(incident, now)  # the new history line
@@ -89,8 +91,12 @@ async def answer_question(
         incident = guide_questions.answer(db, row, user, body.answer, body.text, now)
     except GuideError as error:
         raise HTTPException(error.status_code, str(error)) from error
+    # Old clients answer here; the answer shows up in the chat too.
+    messages, flags = guide_chat.answer_from_old_client(db, row, now)
     db.commit()
 
+    await notify.chat_messages(messages, user.id)
+    await notify.guide_danger(incident.id, row.report_id, flags)
     view = guide_questions.guide_view(db, incident)
     await notify.guide_updated(view)
     await notify.incident_changed(incident, now)
