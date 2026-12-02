@@ -157,17 +157,16 @@ def test_the_models_answer_and_ack_are_used_when_the_rules_miss(client, model):
     reply = write(client, body["report_id"], text="Гърдите ѝ се движат").json()["messages"]
 
     [(prompt, tokens)] = model.calls
-    assert tokens == 120 and "Гърдите ѝ се движат" in prompt
+    assert tokens == guide_model.CHAT_MAX_NEW_TOKENS and "Гърдите ѝ се движат" in prompt
     assert reply[0]["kind"] == "answer" and reply[0]["question_key"] == "breathing"
     assert reply[1]["text"] == "Разбрах, гърдите ѝ се движат."
-    assert reply[2]["kind"] == "question"  # the next question still comes from the list
+    assert len(reply) == 2  # the model leads the conversation: no question list after its reply
     assert answers(body["incident_id"]) == {"breathing": "yes"}
 
     # The operator sees what the model understood; the citizen doesn't get that label.
     by_id = {m["id"]: m for m in operator_messages(client, body["incident_id"])}
     assert by_id[reply[0]["id"]]["understood_label"] == "автоматично разбрано"
     assert by_id[reply[1]["id"]]["understood_label"] == "автоматично разбрано"
-    assert by_id[reply[2]["id"]]["understood_label"] is None
     assert "understood_label" not in citizen_messages(client, body["report_id"])[-1]
 
 
@@ -220,9 +219,10 @@ def test_a_late_danger_flag_adds_one_message(client, model, monkeypatch):
     assert [m["text"] for m in reply] == ["навсякъде е червено", ACK_TEXT]
 
     after = citizen_messages(client, body["report_id"])
-    assert len(after) == 3 + len(reply) + 1  # the opening three, the reply, then one more
-    late = after[-1]
+    assert len(after) == 3 + len(reply) + 2  # the opening three, the reply, then the notice and the steps
+    late, card = after[-2], after[-1]
     assert (late["role"], late["kind"], late["text"]) == ("assistant", "notice", CALL_112)
+    assert (card["kind"], card["text"]) == ("steps", "Силно кървене: какво да направите")
     assert answers(body["incident_id"]) == {"bleeding_heavy": "yes"}
     [danger] = [m["data"] for m in sent if m["event"] == "guide_danger"]
     assert danger["flags"] == [{"key": "heavy_bleeding", "label": "Силно кървене"}]
@@ -238,7 +238,7 @@ def test_a_late_new_situation_adds_new_steps(client, model, monkeypatch):
     model.set(answer=None, facts={}, situations=["seizure"], ack="Разбрах.")
     write(client, body["report_id"], text="цялата трепери на земята")
     late = citizen_messages(client, body["report_id"])[-1]
-    assert late["kind"] == "steps" and late["text"] == guide_chat.STEPS_CHANGED
+    assert late["kind"] == "steps" and late["text"] == "Гърч: какво да направите"  # its own card
 
 
 def test_a_model_error_keeps_the_rules_reply(client, model):
@@ -256,7 +256,8 @@ def test_without_the_model_only_the_rules_read(client, monkeypatch):
     assert settings.guide_model_enabled is False
     body = report(client, "Жена припадна")
     reply = write(client, body["report_id"], text="гърдите ѝ се движат").json()["messages"]
-    assert [m["text"] for m in reply] == ["гърдите ѝ се движат", ACK_TEXT]
+    # Not an answer the rules know; the rules may still pick a situation from a word ("гърд").
+    assert reply[0]["text"] == "гърдите ѝ се движат" and reply[0]["kind"] == "text"
     assert fake.calls == []
 
 

@@ -158,8 +158,12 @@ def test_free_text_answers_are_understood(client, text, option):
     body = report(client, "Жена припадна")
     reply = write(client, body["report_id"], text=text).json()["messages"]
     assert reply[0] == reply[0] | {"role": "citizen", "kind": "answer", "text": text, "question_key": "breathing"}
-    assert ACK_ANSWER in [m["text"] for m in reply]
-    assert (CALL_112 in [m["text"] for m in reply]) == (option == "no")  # "not breathing" is a danger
+    texts = [m["text"] for m in reply]
+    if option == "no":
+        # "Not breathing" is a danger: the notice, then its steps again instead of a thank you.
+        assert CALL_112 in texts and "Човек не диша: какво да направите" in texts
+    else:
+        assert ACK_ANSWER in texts and CALL_112 not in texts
     assert answers(body["incident_id"]) == {"breathing": option}
     with SessionLocal() as db:
         assert db.scalars(select(GuideQuestion)).one().answer_text == text
@@ -266,14 +270,10 @@ def test_the_message_body_is_checked(client):
     assert write(client, rid, text="x" * 500).status_code == 200
 
 
-def test_citizen_messages_are_rate_limited(client, monkeypatch):
-    from app.routers.chat import limiter
-
-    monkeypatch.setattr(limiter, "max_count", 2)
+def test_citizen_messages_have_no_limit(client):
     rid = report(client, "Жена припадна")["report_id"]
-    assert write(client, rid, text="едно").status_code == 200
-    assert write(client, rid, text="две").status_code == 200
-    assert write(client, rid, text="три").status_code == 429
+    for n in range(30):
+        assert write(client, rid, text=f"съобщение {n}").status_code == 200
 
 
 def test_closed_incident_takes_no_messages(client):

@@ -40,6 +40,7 @@ from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models import OPEN_STATUSES, GuideMessage, GuideQuestion, Incident, Report, User
 from app.services import guide, guide_model, guide_questions
 from app.services.guide_questions import GuideError
@@ -57,7 +58,8 @@ KIND_STEPS = "steps"
 KIND_QUESTION = "question"
 KIND_ANSWER = "answer"
 KIND_NOTICE = "notice"
-KINDS = (KIND_TEXT, KIND_STEPS, KIND_QUESTION, KIND_ANSWER, KIND_NOTICE)
+KIND_ADVICE = "advice"  # short first-aid advice written by the model (checked by safe_advice)
+KINDS = (KIND_TEXT, KIND_STEPS, KIND_QUESTION, KIND_ANSWER, KIND_NOTICE, KIND_ADVICE)
 
 logger = logging.getLogger(__name__)
 
@@ -69,16 +71,58 @@ ACK_ANSWER = "Благодаря, записах отговора."
 ACK_TEXT = "Благодаря, 112 вижда съобщението ви."
 CLOSING = "Благодаря. 112 вижда всичко. Ако нещо се промени, пишете тук."
 CALL_112 = "Обадете се на 112 веднага, ако още не сте."
-# What the operator sees next to a message the model understood.
+# A question from the citizen that the assistant has no safe answer for.
+OPERATOR_WILL_ANSWER = "Операторът на 112 вижда въпроса ви и ще ви отговори тук."
+# Before the steps of a danger or of a situation the citizen just described.
+ACK_STEPS = "Разбрах. Ето какво да направите сега:"
+# A message that has nothing to do with the emergency.
+OFF_TOPIC = "Тук мога да помагам само за спешния случай и първа помощ. За друго, моля, потърсете подходящото място."
+# A notice to call 112 is not repeated while one is among the last this many messages.
+NOTICE_REPEAT_AFTER = 6
+# At most this many situation step cards in one reply.
+MAX_CARDS = 2
+# What the operator sees next to a message the model understood, and next to its advice.
 MODEL_LABEL = "автоматично разбрано"
+ADVICE_LABEL = "автоматичен съвет"
+
+# A citizen's message that asks something: a question mark, or one of these at a word start.
+QUESTION_WORDS = (
+    "какво да", "как да", "как ", "трябва ли", "може ли", "мога ли", "да го ", "да я ", "дали ",
+    "защо", "кога", "къде", "кой ", "кое ", "помогнете", "помощ", "какво правя",
+)
 
 MAX_AUTO_QUESTIONS = 4  # questions the assistant asks per report
-MODEL_WAIT_S = 4.0  # how long the citizen waits for the model before the rules' reply goes out
+# How long the citizen waits for the model's reply ("пише…") before the rules answer instead.
+# None: as long as the model may run (GUIDE_MODEL_TIMEOUT_S), so the model answers every message.
+MODEL_WAIT_S: float | None = None
 CITIZEN_TEXT_MAX = 500
 OPERATOR_TEXT_MAX = 300
 
 # Flags that need the citizen to call 112 at once and the operators to know right away.
 DANGER_FLAGS = ("not_breathing", "heavy_bleeding", "fire_spreading", "attacker_present", "trapped")
+# The situation whose steps the citizen needs when a danger flag is raised.
+DANGER_SITUATIONS = {
+    "not_breathing": "not_breathing",
+    "heavy_bleeding": "heavy_bleeding",
+    "fire_spreading": "building_fire",
+    "attacker_present": "attacker_nearby",
+    "trapped": "people_trapped",
+}
+
+# Off topic, by the rules: one of these words, and nothing about an emergency (see
+# mentions_emergency). The model decides by itself when it is on.
+OFF_TOPIC_WORDS = (
+    "времето", "прогноза", "футбол", "мач ", "мача", "рецепт", "готвя", "домашн", "задача", "програмир",
+    "виц", "шега", "филм", "сериал", "песен", "музика", "политик", "избори", "борса", "крипто", "биткойн",
+    "игра ", "игри", "хороскоп", "кой си ти", "как си", "какво правиш", "разкажи ми", "напиши ми", "преведи",
+    "столица", "пазаруване", "ресторант",
+)
+# Words that keep a message on topic even without a keyword from the list.
+EMERGENCY_WORDS = (
+    "помощ", "спешн", "линейк", "112", "полиц", "пожарн", "болк", "боли", "кръв", "рана", "диш", "съзнан",
+    "падна", "удар", "гори", "дим", "пожар", "нападн", "ранен", "дете", "бебе", "човек", "мъж", "жена",
+    "първа помощ", "лекар", "болниц",
+)
 
 # Simple Bulgarian answers. Read like the list's keywords (services/guide.has_keyword): a word
 # stem matches the start of a word, a trailing space means the whole word. "Don't know" is
@@ -160,6 +204,8 @@ def read_answer_rules(question_key: str, text: str) -> str | None:
     for option, words in question.known_from_text.items():
         if matches(words):
             return option
+    if is_question(text):
+        return None  # "Какво да правя?" asks something; its "да" is not a yes
     if matches(UNKNOWN_WORDS):
         found = "unknown"
     else:
@@ -181,6 +227,70 @@ def danger_facts_from_text(text: str) -> dict[str, str]:
     return {q: o for q, o in guide.facts_from_text(guide.normalize(text)).items() if (q, o) in danger}
 
 
+def is_question(text: str) -> bool:
+    """Whether the citizen asks something ("Какво да правя…", "Може ли да го преместя?")."""
+    normalized = guide.normalize(text)
+    return "?" in text or any(guide.has_keyword(normalized, w) for w in QUESTION_WORDS)
+
+
+def mentions_emergency(text: str) -> bool:
+    """Whether a message talks about the emergency: a keyword from the list or EMERGENCY_WORDS."""
+    data = guide.guide()
+    normalized = guide.normalize(text)
+    words = list(EMERGENCY_WORDS)
+    words += [w for s in data.situations for w in s.keywords]
+    words += [w for q in data.questions.values() for ws in q.known_from_text.values() for w in ws]
+    return any(guide.has_keyword(normalized, w) for w in words)
+
+
+def is_off_topic(text: str) -> bool:
+    """By the rules: about something else (weather, football, recipes…) and not the emergency."""
+    normalized = guide.normalize(text)
+    return any(guide.has_keyword(normalized, w) for w in OFF_TOPIC_WORDS) and not mentions_emergency(text)
+
+
+def mentioned_situations(incident_type: str, text: str) -> list[str]:
+    """The specific situations of the incident type whose keywords this message contains."""
+    normalized = guide.normalize(text)
+    return [
+        s.key
+        for s in guide.guide().situations
+        if incident_type in s.incident_types and not s.fallback and any(guide.has_keyword(normalized, w) for w in s.keywords)
+    ]
+
+
+def card_draft(situation_key: str) -> Draft:
+    """The steps of one situation from the list, under its title ("Силно кървене: …")."""
+    situation = next(s for s in guide.guide().situations if s.key == situation_key)
+    return Draft(ROLE_ASSISTANT, KIND_STEPS, f"{situation.title}: какво да направите", steps=list(situation.steps))
+
+
+def choose_cards(danger_keys, new_keys, mentioned_keys, shown_steps) -> list[str]:
+    """Which situations get their own step card in this reply, at most MAX_CARDS.
+
+    A danger's steps are always shown again (the moment matters). A new or just mentioned
+    situation only when some of its steps are not in the chat yet (shown_steps: every step
+    already shown), so the citizen is not given the same steps twice.
+    """
+    by_key = {s.key: s for s in guide.guide().situations}
+    cards = []
+    for key in dict.fromkeys([*danger_keys, *new_keys, *mentioned_keys]):
+        if key not in by_key:
+            continue
+        if key in danger_keys or not set(by_key[key].steps) <= set(shown_steps):
+            cards.append(key)
+    return cards[:MAX_CARDS]
+
+
+def shown_steps(messages) -> set[str]:
+    """Every step already shown in the chat (opening steps, new steps and cards)."""
+    steps = set()
+    for m in messages:
+        if m.kind == KIND_STEPS and m.steps:
+            steps.update(json.loads(m.steps))
+    return steps
+
+
 def reply_drafts(
     before: guide.GuideResult,
     after: guide.GuideResult,
@@ -190,19 +300,34 @@ def reply_drafts(
     question_open: bool = False,
     closed: bool = False,
     ack: str | None = None,
+    advice: str | None = None,
+    cards=(),
+    quiet: bool = False,
+    steps_may_change: bool = True,
+    ack_bubble: bool = True,
 ) -> list[Draft]:
     """The assistant's reply to a citizen message.
 
     understood: the message answered a question. question_open: one of the assistant's
     questions still waits for an answer (then no new one is asked). closed: the closing line
-    was already written (it is written once). ack: the model's checked acknowledgement, used
-    instead of the fixed one.
+    was already written (it is written once). ack: a line used instead of the fixed thank you
+    (the model's checked acknowledgement, ACK_STEPS, OFF_TOPIC or OPERATOR_WILL_ANSWER).
+    advice: the model's checked advice. cards: situations whose steps are shown, each on its
+    own (then the merged "new steps" card is not needed). quiet: no new question and no closing
+    line (after a danger, or off topic: the citizen keeps the floor). steps_may_change: False
+    when the model read the message and found nothing new, so a single keyword the rules
+    matched does not bring new steps. ack_bubble: False when the model's reply says it all.
     """
-    drafts = [Draft(ROLE_ASSISTANT, KIND_TEXT, ack or (ACK_ANSWER if understood else ACK_TEXT))]
-    if after.steps != before.steps:
+    drafts = [Draft(ROLE_ASSISTANT, KIND_TEXT, ack or (ACK_ANSWER if understood else ACK_TEXT))] if ack_bubble else []
+    drafts += [card_draft(key) for key in cards]
+    if advice:
+        drafts.append(Draft(ROLE_ASSISTANT, KIND_ADVICE, advice))
+    if not cards and steps_may_change and after.steps != before.steps:
         drafts.append(steps_draft(after, changed=True))
-    if question_open:
+    if question_open or quiet:
         return drafts
+    if cards or advice:
+        closed = True  # the reply already says what to do; no "thank you, that's all" after it
     key = next_question(after, asked_keys, skip)
     if key:
         drafts.append(question_draft(key))
@@ -294,6 +419,7 @@ class ChatOutcome:
     answered: bool = False
     by_model: bool = False
     citizen_message: GuideMessage | None = None
+    asked_operator: bool = False  # a question went to the operator (a line in the history)
     pending: asyncio.Future | None = None
     pending_question: str | None = None
 
@@ -354,19 +480,37 @@ def _store_model_situations(db: Session, incident: Incident, report_id: int, sit
     db.flush()  # the session doesn't flush by itself, and current_result reads it next
 
 
-def _danger(db: Session, report: Report, incident: Incident, flags: list[str], messages, now: datetime) -> list[GuideMessage]:
-    """The notice to call 112 (once per chat) and a history line for the operators."""
-    if not flags:
+def _danger(
+    db: Session, report: Report, incident: Incident, flags: list[str], messages, now: datetime, urgent: bool = False
+) -> list[GuideMessage]:
+    """The notice to call 112 and a history line for the operators.
+
+    flags: danger flags the message raised; urgent: the model found it life-threatening. The
+    notice is not repeated while one is among the last NOTICE_REPEAT_AFTER messages.
+    """
+    if not flags and not urgent:
         return []
     labels = ", ".join(guide.guide().flags[f].label for f in flags)
-    add_event(incident, f"Опасност по думите на подателя: {labels}", now)
-    if any(m.kind == KIND_NOTICE for m in messages):
+    add_event(incident, f"Опасност по думите на подателя: {labels or 'звучи животозастрашаващо'}", now)
+    if any(m.kind == KIND_NOTICE for m in list(messages)[-NOTICE_REPEAT_AFTER:]):
         return []
     return [_add(db, report, Draft(ROLE_ASSISTANT, KIND_NOTICE, CALL_112), now)]
 
 
+def _chat_lines(messages) -> list[tuple[str, str]]:
+    """The chat as (who, text) for the model; steps and questions as their title or text."""
+    who = {ROLE_CITIZEN: "Гражданин", ROLE_ASSISTANT: "Помощник", ROLE_OPERATOR: "Оператор"}
+    return [(who.get(m.role, m.role), m.text) for m in messages]
+
+
 async def read_with_model(
-    incident_type: str, question_key: str | None, text: str, known: dict[str, str]
+    incident_type: str,
+    question_key: str | None,
+    text: str,
+    known: dict[str, str],
+    description: str = "",
+    steps=(),
+    history=(),
 ) -> tuple[guide_model.ChatReading | None, asyncio.Future | None]:
     """Run interpret_reply in a worker thread and wait at most MODEL_WAIT_S for it.
 
@@ -374,9 +518,13 @@ async def read_with_model(
     not, and (None, None) when it failed.
     """
     loop = asyncio.get_running_loop()
-    work = loop.run_in_executor(None, guide_model.interpret_reply, incident_type, question_key, text, known)
+    work = loop.run_in_executor(
+        None, guide_model.interpret_reply,
+        incident_type, question_key, text, known, description, tuple(steps), tuple(history),
+    )
     try:
-        return await asyncio.wait_for(asyncio.shield(work), MODEL_WAIT_S), None
+        wait = MODEL_WAIT_S if MODEL_WAIT_S is not None else settings.guide_model_timeout_s
+        return await asyncio.wait_for(asyncio.shield(work), wait), None
     except TimeoutError:
         return None, work
     except Exception:  # noqa: BLE001 - the model is optional; the rules' reply goes out
@@ -443,7 +591,13 @@ async def handle_citizen_message(
         asked = list(waiting.values())[-1] if waiting else None  # the last open question
         asked_key = asked.question_key if asked else None
         if guide_model.is_available():
-            reading, outcome.pending = await read_with_model(incident.type, asked_key, words, before.facts)
+            reading, outcome.pending = await read_with_model(
+                incident.type, asked_key, words, before.facts,
+                guide_questions.incident_text(incident, db), before.steps, _chat_lines(history),
+            )
+            if reading is not None and reading.off_topic:
+                # Nothing it read from an off-topic message is used, only that it is off topic.
+                reading = guide_model.ChatReading(off_topic=True, urgent=reading.urgent)
             outcome.pending_question = asked_key
         option = read_answer_rules(asked_key, words) if asked else None
         if option is None and reading is not None and reading.answer:
@@ -471,20 +625,63 @@ async def handle_citizen_message(
         for key, value in facts.items():
             if key != question_key:
                 _store_answer(db, report, user, key, value, words, now, now)
+        if not facts:
+            # A detail that came to mind later ("и има счупена ръка"): the rules read the whole
+            # incident again, chat included, so a new situation brings its steps. (A stored
+            # answer already did this.)
+            db.flush()
+            guide_questions.run_rules(db, incident, report.id, now)
+            db.flush()  # current_result below must see the new analysis
     if reading is not None and set(reading.situations) - set(before.situations):
         _store_model_situations(db, incident, report.id, reading.situations, now)
         outcome.by_model = True
+    advice = reading.advice if reading is not None else None
+    outcome.by_model |= bool(advice)
     if outcome.by_model:
         outcome.citizen_message.understood_by = guide.SOURCE_MODEL
 
-    # 3. Danger first, then the assistant's reply.
-    outcome.flags = danger_flags(facts)
-    outcome.messages += _danger(db, report, incident, outcome.flags, history, now)
+    # 3. Danger first: the notice, and the steps of that danger again (the moment matters).
+    # A danger said again ("не диша" when that is already known) is still a danger now.
+    said_again = danger_flags(danger_facts_from_text(words)) if words else []
+    outcome.flags = list(dict.fromkeys(danger_flags(facts) + said_again))
+    urgent = reading is not None and reading.urgent
+    outcome.messages += _danger(db, report, incident, outcome.flags, history, now, urgent=urgent)
 
+    # 4. The assistant's reply: every message gets one that helps.
+    db.flush()  # the analyses stored with the answers above must be visible to current_result
     after = guide_questions.current_result(db, incident)
+    seen_steps = shown_steps(history)
     history = history + outcome.messages
     still_waiting = open_questions(history)
+    off_topic = bool(words) and option is None and not facts and (
+        reading.off_topic if reading is not None else is_off_topic(words)
+    )
+    if reading is not None:
+        # The model read the message: its situations count, not single keywords
+        # ("гърдите ѝ се движат" is not chest pain).
+        new_keys = [s for s in reading.situations if s not in before.situations]
+        mentioned = []
+    else:
+        new_keys = [s for s in after.situations if s not in before.situations]
+        mentioned = mentioned_situations(incident.type, words) if words else []
+    cards = [] if off_topic else choose_cards(
+        [DANGER_SITUATIONS[f] for f in outcome.flags], new_keys, mentioned, seen_steps
+    )
     ack = reading.ack if reading is not None else None
+    ack_by_model = ack is not None
+    if off_topic:
+        ack, ack_by_model, advice = OFF_TOPIC, False, None
+    elif cards and not ack:
+        ack = ACK_STEPS
+    elif words and option is None and not advice and is_question(words):
+        # A question the assistant has no checked answer for: the operator answers it.
+        ack, ack_by_model = OPERATOR_WILL_ANSWER, False
+        add_event(incident, f"Въпрос от подателя: {words[:200]}", now)
+        outcome.asked_operator = True
+    elif not ack and (new_flags := [f for f in after.flags if f not in before.flags]):
+        # Something the list knows came out of the text ("не мърда" -> possibly unconscious).
+        labels = ", ".join(guide.guide().flags[f].label for f in new_flags)
+        ack = f"Разбрах: {labels[0].lower() + labels[1:]}. 112 вижда това."
     drafts = reply_drafts(
         before,
         after,
@@ -494,10 +691,19 @@ async def handle_citizen_message(
         question_open=any(m.role == ROLE_ASSISTANT for m in still_waiting.values()),
         closed=any(m.role == ROLE_ASSISTANT and m.text == CLOSING for m in history),
         ack=ack,
+        advice=advice,
+        cards=cards,
+        # When the model read the message, its verdict decides: not a single keyword.
+        steps_may_change=reading is None or bool(new_keys),
+        # The model leads the conversation: no question list and no closing line after its
+        # reply; the same after a danger or off topic.
+        quiet=off_topic or bool(outcome.flags) or urgent or reading is not None,
+        # The model's reply is the answer; a thank-you bubble before it would only be noise.
+        ack_bubble=not (reading is not None and advice),
     )
     for draft in drafts:
         message = _add(db, report, draft, now)
-        if ack is not None and draft.text == ack:
+        if draft.kind == KIND_ADVICE or (ack_by_model and draft.text == ack):
             message.understood_by = guide.SOURCE_MODEL  # the model's own sentence
         outcome.messages.append(message)
     db.flush()
@@ -514,9 +720,9 @@ def apply_late_reading(
 ) -> ChatOutcome:
     """Use the model's reading that came after the rules' reply was already sent.
 
-    Only what is new and matters is used: danger facts and new situations. Then one more
-    assistant message: the notice to call 112 (when a danger is new and the chat has none
-    yet), otherwise the new steps when they changed. Nothing new, no message.
+    Only what is new and matters is used: danger facts, new situations and advice. Then the
+    notice to call 112 (when a danger is new and the chat has none yet), otherwise the new
+    steps when they changed; and the advice, when there is one. Nothing new, no message.
     """
     incident = report.incident
     outcome = ChatOutcome(incident=incident)
@@ -543,16 +749,28 @@ def apply_late_reading(
     new_situations = set(reading.situations) - set(before.situations)
     if new_situations:
         _store_model_situations(db, incident, report.id, reading.situations, now)
-    if not facts and not new_situations:
+    urgent = reading.urgent and not reading.off_topic
+    if not facts and not new_situations and not reading.advice and not urgent:
         return outcome
 
     citizen.understood_by = guide.SOURCE_MODEL
-    outcome.by_model = outcome.answered = True
+    outcome.by_model = True
+    outcome.answered = bool(facts or new_situations)
     outcome.flags = danger_flags(facts)
-    outcome.messages = _danger(db, report, incident, outcome.flags, history, now)
+    outcome.messages = _danger(db, report, incident, outcome.flags, history, now, urgent=urgent)
+    db.flush()  # the analyses stored with the answers above must be visible to current_result
     after = guide_questions.current_result(db, incident)
-    if not outcome.messages and after.steps != before.steps:
-        outcome.messages = [_add(db, report, steps_draft(after, changed=True), now)]
+    cards = choose_cards(
+        [DANGER_SITUATIONS[f] for f in outcome.flags],
+        [s for s in reading.situations if s not in before.situations],
+        [],
+        shown_steps(history),
+    )
+    outcome.messages += [_add(db, report, card_draft(key), now) for key in cards]
+    if not cards and after.steps != before.steps:
+        outcome.messages.append(_add(db, report, steps_draft(after, changed=True), now))
+    if reading.advice and not reading.off_topic:
+        outcome.messages.append(_add(db, report, Draft(ROLE_ASSISTANT, KIND_ADVICE, reading.advice), now))
     for message in outcome.messages:
         message.understood_by = guide.SOURCE_MODEL
     db.flush()
@@ -623,10 +841,11 @@ def message_view(message: GuideMessage, waiting: dict[str, GuideMessage] | None 
 def operator_message_view(message: GuideMessage, waiting: dict[str, GuideMessage] | None = None) -> dict[str, Any]:
     """One message for the operator: also who wrote it and whether the model understood it."""
     by_model = message.understood_by == guide.SOURCE_MODEL
+    label = (ADVICE_LABEL if message.kind == KIND_ADVICE else MODEL_LABEL) if by_model else None
     return message_view(message, waiting) | {
         "author_id": message.author_id,
         "understood_by": message.understood_by,
-        "understood_label": MODEL_LABEL if by_model else None,
+        "understood_label": label,
     }
 
 

@@ -38,11 +38,9 @@ def client() -> Generator[TestClient, None, None]:
     # Imported here, so unit tests that do not use the API do not load it.
     from app.main import app
     from app.realtime import manager
-    from app.routers.chat import limiter as chat_limiter
     from app.routers.reports import limiter
 
     limiter.reset()
-    chat_limiter.reset()
     manager.locations.clear()
 
     with TestClient(app) as test_client:

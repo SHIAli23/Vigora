@@ -25,7 +25,7 @@ async def analyze_with_model(incident_id: int, report_id: int | None) -> None:
             if incident is None:
                 return
             incident_type = incident.type
-            text = guide_questions.incident_text(incident)
+            text = guide_questions.incident_text(incident, db)
             answers = guide_questions.incident_answers(db, incident_id)
 
         loop = asyncio.get_running_loop()

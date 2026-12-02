@@ -103,6 +103,10 @@
           esc((m.options || []).map(function (o) { return o.label; }).join(" · ")) + "</p>";
       }
       body = '<div class="chat-bubble"><p id="' + qid + '">' + esc(m.text) + "</p></div>" + replies;
+    } else if (m.kind === "advice") {
+      // Short first-aid advice from the assistant: always with the reminder that 112 leads.
+      body = '<div class="chat-bubble chat-advice"><p>' + esc(m.text) + "</p>" +
+        '<p class="chat-advice-note">Общи насоки. Следвайте указанията на 112.</p></div>';
     } else {
       var text = m.kind === "answer" && m.role === "citizen" ? capitalize(m.text) : m.text;
       body = '<div class="chat-bubble"><p>' + esc(text) + "</p></div>";

@@ -17,13 +17,9 @@ from app.schemas import ChatIn, OperatorChatIn
 from app.services import guide_chat, guide_model, guide_questions
 from app.services.guide_analysis import analyze_with_model
 from app.services.guide_questions import GuideError
-from app.services.ratelimit import RateLimiter
 
 router = APIRouter(prefix="/api", tags=["chat"])
 logger = logging.getLogger(__name__)
-
-# Taps on answers count too, so a script can't flood the operators.
-limiter = RateLimiter(settings.chat_limit_count, settings.chat_limit_minutes)
 
 
 def _own_report(db: Session, report_id: int, user: User) -> Report:
@@ -58,8 +54,7 @@ async def write_in_my_chat(
     """Tap an answer ({"question_key", "option"}) or write free text ({"text"})."""
     report = _own_report(db, report_id, user)
     now = utcnow()
-    if not limiter.allow(user.id, now):
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Твърде много съобщения. Опитайте след малко.")
+    # No limit on how many messages: in a panic, people write a lot, in short bursts.
     try:
         outcome = await guide_chat.handle_citizen_message(
             db, report, user, now, question_key=body.question_key, option=body.option, text=body.text
@@ -71,7 +66,9 @@ async def write_in_my_chat(
     incident = outcome.incident
     await notify.chat_messages(outcome.messages, user.id)
     await notify.guide_danger(incident.id, report.id, outcome.flags)
-    if outcome.answered or outcome.flags or outcome.by_model:
+    # Free text is read again with the whole incident (a late detail can change the guide); a
+    # question sent on to the operator adds a line to the history.
+    if outcome.answered or outcome.flags or outcome.by_model or body.text:
         await notify.guide_updated(guide_questions.guide_view(db, incident))
         await notify.incident_changed(incident, now)  # the new history lines
         # A tap: the model reads the whole incident again. Free text was already read by it.

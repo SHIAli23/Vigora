@@ -1244,3 +1244,15 @@ html:not([data-theme="light"]) .leaflet-tile-pane {
   padding: 0;
   border-radius: 50%;
 }
+
+/* Advice from the assistant: a soft teal edge, and the reminder that 112 leads. */
+.chat-bubble.chat-advice {
+  border-color: var(--teal-line);
+  border-left: 3px solid var(--teal);
+}
+
+.chat-advice-note {
+  margin-top: 6px !important;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
