@@ -5,8 +5,8 @@
   "start_url": "/citizen/",
   "scope": "/citizen/",
   "display": "standalone",
-  "background_color": "#070708",
-  "theme_color": "#070708",
+  "background_color": "#070504",
+  "theme_color": "#070504",
   "lang": "bg",
   "icons": [
     {

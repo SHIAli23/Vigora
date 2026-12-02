@@ -1,19 +1,19 @@
 /* Operator 112 panel. Desktop first, calm: color only where urgency matters. */
 
 :root {
-  --bar-top: #111113;
-  --bar-bottom: #0c0c0e;
-  --neutral-bar: #8a8a93; /* "unsure" witness answers */
+  --bar-top: #100c0a;
+  --bar-bottom: #0b0807;
+  --neutral-bar: #8e8984; /* "unsure" witness answers */
 }
 
 html[data-theme="light"] {
   --bar-top: #ffffff;
-  --bar-bottom: #fafafb;
-  --neutral-bar: #a1a1aa;
+  --bar-bottom: #fafafa;
+  --neutral-bar: #a5a09b;
 }
 
 body[data-app="operator"] {
-  background: var(--canvas);
+  background-color: var(--canvas);
 }
 
 /* ---------- Layout: top bar, then queue | map | detail ---------- */

@@ -755,7 +755,7 @@
     var type = Vigora.meta && Vigora.meta.byKey[question.type];
     var icon = document.getElementById("question-icon");
     icon.innerHTML = type ? typeIconHtml(type) : "";
-    icon.style.setProperty("--type-color", type ? type.color : "#6b7280");
+    icon.style.setProperty("--type-color", type ? type.color : Vigora.typeColor("other"));
     document.getElementById("question-where").textContent =
       question.type_label + ", на " + Vigora.formatDistance(question.distance_m) + " от вас";
     document.getElementById("question-text").textContent = question.question;

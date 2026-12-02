@@ -2,8 +2,7 @@
    Same colors as the citizen app and the operator panel, in both themes. */
 
 body[data-app="team"] {
-  background: var(--canvas);
-  background-image: none;
+  background-color: var(--canvas);
 }
 
 /* ---------- Layout ---------- */
@@ -124,7 +123,7 @@ body[data-app="team"] {
   padding: 14px 16px;
   border-radius: var(--radius-lg);
   background: var(--red);
-  color: var(--on-emergency);
+  color: var(--on-red);
   font-size: 17px;
   font-weight: 600;
   line-height: 1.3;
@@ -137,7 +136,7 @@ body[data-app="team"] {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--on-red);
 }
 
 @keyframes team-pulse {
@@ -210,7 +209,7 @@ body[data-app="team"] {
   font-size: 12px;
 }
 
-.task-urgency.level-critical { background: var(--red); }
+.task-urgency.level-critical { background: var(--red); color: var(--on-red); }
 .task-urgency.level-critical small { color: var(--on-red); }
 .task-urgency.level-high { background: var(--orange-soft); color: var(--orange-text); }
 .task-urgency.level-medium { background: var(--amber-soft); color: var(--amber-text); }

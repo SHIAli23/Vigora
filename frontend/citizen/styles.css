@@ -147,7 +147,7 @@
 
 /* ---------- Page lights ---------- */
 
-/* Three soft lights (orange, teal and a little violet) that drift slowly behind everything,
+/* Three soft lights (orange, amber and a little more orange) that drift slowly behind everything,
    and a fine dot grid that fades out toward the bottom. */
 body[data-app="citizen"]::before,
 body[data-app="citizen"]::after {
@@ -161,8 +161,8 @@ body[data-app="citizen"]::before {
   inset: -20%;
   background:
     radial-gradient(28% 24% at 82% 12%, color-mix(in srgb, var(--orange) 20%, transparent), transparent 70%),
-    radial-gradient(26% 22% at 10% 42%, color-mix(in srgb, var(--teal) 11%, transparent), transparent 70%),
-    radial-gradient(30% 26% at 70% 78%, rgba(139, 92, 246, 0.1), transparent 70%);
+    radial-gradient(26% 22% at 10% 42%, color-mix(in srgb, var(--amber) 11%, transparent), transparent 70%),
+    radial-gradient(30% 26% at 70% 78%, color-mix(in srgb, var(--orange) 10%, transparent), transparent 70%);
   filter: blur(20px);
   animation: aurora 22s ease-in-out infinite alternate;
 }

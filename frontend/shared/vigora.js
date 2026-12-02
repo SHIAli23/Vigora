@@ -12,14 +12,30 @@
 
   var OFFLINE_MESSAGE = "Няма връзка със сървъра. Проверете интернет връзката и опитайте отново.";
   var SOFIA = [42.6977, 23.3219];
-  var FALLBACK_COLORS = {
-    medical: "#2563eb",
-    fire: "#dc2626",
-    violence: "#7c3aed",
-    accident: "#ea580c",
-    suspicious: "#ca8a04",
-    other: "#6b7280",
+  // Report type colors for each theme. The backend sends its own colors in /api/meta; for
+  // these keys the frontend uses its palette instead. Each one is set as --type-<key> on <html>
+  // for the current theme, so everything drawn with it follows a theme switch at once.
+  var TYPE_COLORS = {
+    medical: { dark: "#e8e4df", light: "#45403c" },
+    fire: { dark: "#e5533d", light: "#c8341f" },
+    violence: { dark: "#a8481a", light: "#a8481a" },
+    accident: { dark: "#d4621a", light: "#d4621a" },
+    suspicious: { dark: "#f4ae52", light: "#b86e0a" },
+    other: { dark: "#6f6a66", light: "#8e8984" },
   };
+
+  // The color to draw a type with: the frontend palette for known keys, otherwise the backend's.
+  function typeColor(key, backendColor) {
+    if (TYPE_COLORS[key]) return "var(--type-" + key + ")";
+    return backendColor || "var(--type-other)";
+  }
+
+  function applyTypeColors(theme) {
+    var style = document.documentElement.style;
+    Object.keys(TYPE_COLORS).forEach(function (key) {
+      style.setProperty("--type-" + key, TYPE_COLORS[key][theme]);
+    });
+  }
   var TEAM_LETTERS = { medical: "М", fire: "П", police: "Р" };
 
   function appName() {
@@ -137,7 +153,10 @@
       metaPromise = request("/api/meta")
         .then(function (meta) {
           meta.byKey = {};
-          meta.types.forEach(function (t) { meta.byKey[t.key] = t; });
+          meta.types.forEach(function (t) {
+            t.color = typeColor(t.key, t.color);
+            meta.byKey[t.key] = t;
+          });
           meta.teamKindByKey = {};
           meta.team_kinds.forEach(function (k) { meta.teamKindByKey[k.key] = k; });
           meta.statusByKey = {};
@@ -373,6 +392,7 @@
 
   function applyTheme(theme) {
     document.documentElement.setAttribute("data-theme", theme);
+    applyTypeColors(theme);
     // The browser bar on phones: each page lists its two colors on the meta tag.
     var meta = document.querySelector('meta[name="theme-color"]');
     var color = meta && meta.getAttribute("data-" + theme);
@@ -440,7 +460,7 @@
     options = options || {};
     var info = typeof type === "object" && type ? type : (Vigora.meta && Vigora.meta.byKey[type]) || null;
     var key = info ? info.key : type;
-    var color = (info && info.color) || FALLBACK_COLORS[key] || FALLBACK_COLORS.other;
+    var color = (info && info.color) || typeColor(key);
     var glyph = (info && info.icon) || "";
     var classes = ["marker-incident"];
     if (options.level) classes.push("level-" + options.level);
@@ -501,6 +521,7 @@
     incidentIcon: incidentIcon,
     teamIcon: teamIcon,
     meIcon: meIcon,
+    typeColor: typeColor,
     getTheme: getTheme,
     setTheme: setTheme,
     toggleTheme: toggleTheme,
