@@ -2,9 +2,9 @@
 
 from datetime import datetime
 
-from app.models import GuideQuestion, Incident, Team, WitnessRequest
+from app.models import GuideMessage, GuideQuestion, Incident, Team, WitnessRequest
 from app.realtime import manager
-from app.services import guide_questions, push
+from app.services import guide, guide_chat, guide_questions, push
 from app.services.incidents import STATUS_LABELS, incident_summary, team_view
 from app.services.witnesses import question_view
 
@@ -62,3 +62,47 @@ async def guide_question(row: GuideQuestion, user_id: int) -> None:
 async def guide_updated(view: dict) -> None:
     """Tell operators that an incident's guide changed (new report, question or answer)."""
     await manager.to_operators("guide_updated", view)
+
+
+async def chat_messages(messages: list[GuideMessage], citizen_id: int) -> None:
+    """Send new chat messages to the person who reported and to the operators.
+
+    A citizen whose app is closed gets the operator's free messages as a push notification
+    (the operator's questions already go out through guide_question).
+    """
+    for message in messages:
+        view = guide_chat.message_view(message)
+        await manager.to_operators("chat_message", guide_chat.operator_message_view(message))
+        if manager.is_connected(citizen_id):
+            await manager.to_user(citizen_id, "chat_message", view)
+        elif (
+            message.role == guide_chat.ROLE_OPERATOR
+            and message.kind == guide_chat.KIND_TEXT
+            and push.push_enabled()
+        ):
+            push.queue(citizen_id, chat_push_payload(message))
+
+
+def chat_push_payload(message: GuideMessage) -> dict:
+    """The notification for an operator's message: only its text."""
+    return {
+        "title": "Vigora: съобщение от 112",
+        "body": message.text,
+        "url": "/citizen/",
+        "tag": f"chat-{message.report_id}",
+    }
+
+
+async def guide_danger(incident_id: int, report_id: int, flags: list[str]) -> None:
+    """Tell operators at once that a citizen's answer or message points to a danger."""
+    if not flags:
+        return
+    data = guide.guide()
+    await manager.to_operators(
+        "guide_danger",
+        {
+            "incident_id": incident_id,
+            "report_id": report_id,
+            "flags": [{"key": f, "label": data.flags[f].label} for f in flags],
+        },
+    )

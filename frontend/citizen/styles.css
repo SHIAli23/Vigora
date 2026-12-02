@@ -1296,113 +1296,172 @@ body[data-app="citizen"]::after {
   background: var(--marker-bg);
 }
 
-/* ---------- Sent ---------- */
 
-.sent-body {
-  text-align: center;
-  padding-top: 26px;
+/* ---------- Guide chat ("Vigora помощник") ---------- */
+
+/* Under each report in "Моите сигнали". */
+.report-chat {
+  margin-top: 12px;
+  min-height: 44px;
+  padding: 8px 16px;
+  font-size: 15px;
 }
 
-.sent-check {
+.chat-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: var(--on-orange);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The chat fills the screen; on a computer it is a tall card in the middle. */
+.chat-screen {
+  width: 100%;
+  max-width: 640px;
+  height: 100%;
+  max-height: 100%;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  overflow: hidden;
+}
+
+.chat-screen[open] {
+  animation: sheet-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.chat-screen::backdrop {
+  background: var(--backdrop);
+  backdrop-filter: blur(4px);
+}
+
+@media (min-width: 700px) {
+  .chat-screen {
+    height: min(860px, calc(100% - 48px));
+    margin: auto;
+    border: 1px solid var(--line-strong);
+    border-radius: 22px;
+    box-shadow: 0 30px 80px var(--shadow-deep);
+  }
+}
+
+.chat-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* Always visible: the line to call 112, in the emergency red of the home screen. */
+.chat-danger {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 72px;
-  height: 72px;
-  margin: 0 auto 16px;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--teal) 50%, transparent);
-  background: linear-gradient(160deg, color-mix(in srgb, var(--teal) 35%, transparent), color-mix(in srgb, var(--teal) 8%, transparent));
-  color: var(--teal-text);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.2) inset, 0 0 0 8px color-mix(in srgb, var(--teal) 6%, transparent),
-    0 18px 30px -12px color-mix(in srgb, var(--teal) 60%, transparent);
-  animation: coin 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s backwards;
-}
-
-@keyframes coin {
-  from {
-    opacity: 0;
-    transform: perspective(500px) rotateY(-200deg) scale(0.6);
-  }
-  to {
-    opacity: 1;
-    transform: perspective(500px) rotateY(0) scale(1);
-  }
-}
-
-.sent-text {
-  margin: 8px 0 22px;
-  color: var(--ink-soft);
-}
-
-/* Situation guide: the steps after sending, and questions from 112. */
-.guide-card {
-  margin: -8px 0 20px;
-  padding: 14px 16px;
-  border: 1px solid var(--line-strong);
-  border-radius: 16px;
-  background: var(--surface-2);
-  text-align: left;
-}
-
-.guide-card-title {
-  margin: 0 0 8px;
-  font-size: 17px;
-}
-
-.guide-steps-list {
-  margin: 0;
-  padding-left: 22px;
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-.guide-steps-list li + li {
-  margin-top: 6px;
-}
-
-.guide-note {
-  margin: 10px 0 0;
-  color: var(--ink-soft);
-  font-size: 14px;
-}
-
-.guide-answers {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   gap: 10px;
-  margin-bottom: 16px;
+  min-height: 44px;
+  padding: 8px 16px;
+  padding-top: max(8px, env(safe-area-inset-top));
+  background: linear-gradient(90deg, var(--emergency-deep), var(--emergency) 50%, var(--emergency-deep));
+  color: var(--on-emergency);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
 }
 
-.guide-done {
+.chat-danger:hover {
+  background: color-mix(in srgb, var(--emergency) 50%, var(--emergency-deep));
+}
+
+.chat-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--header-bg);
+  backdrop-filter: blur(12px);
+}
+
+.chat-head-mark {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+}
+
+.chat-head-text {
+  min-width: 0;
+}
+
+.chat-title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.chat-sub {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chat-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 14px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chat-list:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
+
+.chat-intro {
+  margin: 0 auto 4px;
+  max-width: 420px;
+  padding: 8px 12px;
+  border: 1px solid var(--teal-line);
+  border-radius: 12px;
+  background: var(--teal-soft);
+  color: var(--teal-text);
+  font-size: 14px;
   text-align: center;
 }
 
-.guide-done-text {
-  margin: 8px 0 18px;
-  font-size: 18px;
-  font-weight: 600;
+.chat-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 14px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
 }
 
-.report-question {
-  margin-top: 12px;
-  padding: 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  background: var(--surface-2);
+.chat-foot .chat-typing .chat-mark {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
 }
 
-.report-question p {
-  margin: 0 0 10px;
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-
-.report-question-from {
-  color: var(--ink-soft);
-  font-weight: 600;
-}
-
-.report-question .btn {
-  min-height: 44px;
+.chat-error,
+.chat-closed {
+  margin: 0;
 }

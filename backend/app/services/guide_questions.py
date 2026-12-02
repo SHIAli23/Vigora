@@ -12,7 +12,7 @@ from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import OPEN_STATUSES, GuideAnalysis, GuideQuestion, Incident, Report, User
+from app.models import OPEN_STATUSES, GuideAnalysis, GuideMessage, GuideQuestion, Incident, Report, User
 from app.services import guide
 from app.services.incidents import add_event, iso
 
@@ -30,9 +30,24 @@ class GuideError(ValueError):
 # ------------------------------------------------------------- analyses
 
 
-def incident_text(incident: Incident) -> str:
-    """Everything the people who reported wrote about the incident."""
-    return "\n".join(report.description for report in incident.reports if report.description)
+def incident_text(incident: Incident, db: Session | None = None) -> str:
+    """Everything the people who reported wrote about the incident.
+
+    With a session, also what they wrote later in the guide chat: details that come to mind
+    after the report count for the situation, the facts and the flags too.
+    """
+    texts = [report.description for report in incident.reports if report.description]
+    if db is not None:
+        texts += db.scalars(
+            select(GuideMessage.text)
+            .where(
+                GuideMessage.incident_id == incident.id,
+                GuideMessage.role == "citizen",
+                GuideMessage.kind.in_(("text", "answer")),
+            )
+            .order_by(GuideMessage.id)
+        ).all()
+    return "\n".join(texts)
 
 
 def incident_answers(db: Session, incident_id: int) -> dict[str, str]:
@@ -47,7 +62,7 @@ def incident_answers(db: Session, incident_id: int) -> dict[str, str]:
 
 def run_rules(db: Session, incident: Incident, report_id: int | None, now: datetime) -> guide.GuideResult:
     """Analyse the incident with the rules (its texts and the answers so far) and store the result."""
-    result = guide.analyse_rules(incident.type, incident_text(incident), incident_answers(db, incident.id))
+    result = guide.analyse_rules(incident.type, incident_text(incident, db), incident_answers(db, incident.id))
     store(db, incident, report_id, result, now)
     return result
 
@@ -67,7 +82,7 @@ def store(db: Session, incident: Incident, report_id: int | None, result: guide.
     )
 
 
-def _latest(db: Session, incident_id: int, source: str) -> GuideAnalysis | None:
+def latest_analysis(db: Session, incident_id: int, source: str) -> GuideAnalysis | None:
     return db.scalar(
         select(GuideAnalysis)
         .where(GuideAnalysis.incident_id == incident_id, GuideAnalysis.source == source)
@@ -82,13 +97,13 @@ def current_result(db: Session, incident: Incident) -> guide.GuideResult:
     Incidents from before the guide existed have no analysis: they are analysed on the fly.
     """
     answers = incident_answers(db, incident.id)
-    rules_row = _latest(db, incident.id, guide.SOURCE_RULES)
+    rules_row = latest_analysis(db, incident.id, guide.SOURCE_RULES)
     if rules_row is None:
-        return guide.analyse_rules(incident.type, incident_text(incident), answers)
+        return guide.analyse_rules(incident.type, incident_text(incident, db), answers)
     rules = guide.build(
         incident.type, json.loads(rules_row.situations), json.loads(rules_row.facts), frozenset(answers)
     )
-    model_row = _latest(db, incident.id, guide.SOURCE_MODEL)
+    model_row = latest_analysis(db, incident.id, guide.SOURCE_MODEL)
     model = None
     # Only a model answer that is newer than the rules' one counts: after a new report or an
     # answer the rules run at once, and the model's view of the old text is out of date.

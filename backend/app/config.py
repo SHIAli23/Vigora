@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     # After this many seconds the model's answer is ignored and the rules' result stays.
     guide_model_timeout_s: float = 60
     guide_model_max_new_tokens: int = 200
+    # Short first-aid advice written by the guide model in the chat (checked by safe_advice).
+    # Off: the model only reads the messages; questions then go to the operator.
+    guide_chat_advice: bool = True
 
     @field_validator("database_url")
     @classmethod

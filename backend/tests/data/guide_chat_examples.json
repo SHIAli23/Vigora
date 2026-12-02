@@ -1,0 +1,17 @@
+[
+  {"question": "breathing", "text": "не", "expected": "no"},
+  {"question": "breathing", "text": "да, диша", "expected": "yes"},
+  {"question": "breathing", "text": "не мисля", "expected": "no"},
+  {"question": "breathing", "text": "гърдите му се повдигат", "expected": "yes"},
+  {"question": "breathing", "text": "посиня и не си поема въздух", "expected": "no"},
+  {"question": "conscious", "text": "отваря очи и ми говори", "expected": "yes"},
+  {"question": "conscious", "text": "не реагира на нищо", "expected": "no"},
+  {"question": "bleeding_heavy", "text": "кръвта тече силно и не спира", "expected": "yes"},
+  {"question": "injured", "text": "никой не е ранен", "expected": "no"},
+  {"question": "trapped", "text": "шофьорът не може да излезе от колата", "expected": "yes"},
+  {"question": "people_inside", "text": "мисля, че съседката е още вътре", "expected": "yes"},
+  {"question": "fire_spreading", "text": "вече гори и съседният апартамент", "expected": "yes"},
+  {"question": "attacker_present", "text": "избяга към парка", "expected": "no"},
+  {"question": "safe_now", "text": "да, излязохме навън", "expected": "yes"},
+  {"question": "weapon", "text": "не видях добре", "expected": "unknown"}
+]

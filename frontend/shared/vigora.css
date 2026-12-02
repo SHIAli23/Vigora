@@ -875,3 +875,384 @@ html:not([data-theme="light"]) .leaflet-tile-pane {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Guide chat (shared by the citizen app and the operator panel) ---------- */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.chat-msg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.chat-msg.mine {
+  align-items: flex-end;
+}
+
+.chat-msg.is-new {
+  animation: chat-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes chat-in {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.chat-who {
+  padding-left: 2px;
+  color: var(--orange-text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.chat-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(86%, 520px);
+}
+
+.chat-msg.mine .chat-row {
+  flex-direction: row-reverse;
+}
+
+.chat-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.chat-mark {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--orange-soft);
+  border: 1px solid var(--orange-line);
+  color: var(--orange-text);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.chat-bubble {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 18px 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.chat-bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.chat-msg.mine .chat-bubble {
+  border-color: var(--orange);
+  border-radius: 18px 18px 6px 18px;
+  background: var(--orange);
+  color: var(--on-orange);
+}
+
+.chat-msg.role-operator:not(.mine) .chat-bubble {
+  border-color: var(--orange-line);
+  background: var(--orange-soft);
+}
+
+.chat-msg.is-sending .chat-bubble {
+  opacity: 0.7;
+}
+
+.chat-msg.kind-question .chat-bubble {
+  font-weight: 600;
+}
+
+.chat-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  color: var(--ink-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-msg.role-assistant .chat-meta {
+  padding-left: 38px;
+}
+
+.chat-model {
+  padding: 1px 8px;
+  border: 1px solid var(--teal-line);
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal-text);
+  font-weight: 600;
+}
+
+/* The steps as a numbered card. */
+.chat-steps {
+  padding: 12px 14px 12px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--edge);
+}
+
+.chat-steps-title,
+.chat-steps summary {
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+
+.chat-steps summary {
+  margin: 0;
+  cursor: pointer;
+}
+
+.chat-steps[open] summary {
+  margin-bottom: 8px;
+}
+
+.chat-steps ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: chat-step;
+}
+
+.chat-steps li {
+  position: relative;
+  padding-left: 34px;
+  line-height: 1.45;
+  counter-increment: chat-step;
+}
+
+.chat-steps li + li {
+  margin-top: 8px;
+}
+
+.chat-steps li::before {
+  content: counter(chat-step);
+  position: absolute;
+  left: 0;
+  top: -1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--orange-soft);
+  color: var(--orange-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Quick replies: big enough for a thumb (at least 44 px). */
+.chat-replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chat-reply {
+  flex: 1 1 84px;
+  min-height: 48px;
+  font-size: 17px;
+  border-color: var(--orange-line-strong);
+  color: var(--orange-text);
+}
+
+.chat-reply:hover {
+  border-color: var(--orange);
+  background: var(--orange-soft);
+}
+
+.chat-options {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+/* A danger notice: red, the only red in the chat. */
+.chat-msg.kind-notice {
+  align-items: stretch;
+  width: 100%;
+}
+
+.chat-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--red-line-strong);
+  border-left: 4px solid var(--emergency);
+  border-radius: 12px;
+  background: var(--red-soft);
+  color: var(--red-text);
+  font-weight: 700;
+}
+
+.chat-notice-text {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.chat-notice-note {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.chat-call {
+  min-height: 48px;
+  border-color: var(--emergency);
+  background: var(--emergency);
+  color: var(--on-emergency);
+}
+
+/* "пише…" while waiting for the assistant. */
+.chat-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.chat-typing i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: chat-dot 1.2s ease-in-out infinite;
+}
+
+.chat-typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.chat-typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes chat-dot {
+  0%, 60%, 100% { opacity: 0.3; transform: none; }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-typing i {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+/* The field to write in, with its counter and send button. */
+.chat-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.chat-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  max-height: 140px;
+  padding: 12px 56px 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--tint-base) 3%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px; /* 16 px keeps phones from zooming in */
+  line-height: 1.4;
+  resize: none;
+}
+
+.chat-input::placeholder {
+  color: var(--ink-faint);
+}
+
+.chat-input:focus {
+  border-color: var(--orange);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--orange-soft);
+}
+
+.chat-count {
+  position: absolute;
+  right: 14px;
+  bottom: 6px;
+  color: var(--ink-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.chat-count.near {
+  color: var(--amber-text);
+}
+
+.chat-send {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* Advice from the assistant: a soft teal edge, and the reminder that 112 leads. */
+.chat-bubble.chat-advice {
+  border-color: var(--teal-line);
+  border-left: 3px solid var(--teal);
+}
+
+.chat-advice-note {
+  margin-top: 6px !important;
+  color: var(--ink-soft);
+  font-size: 12px;
+}

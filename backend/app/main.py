@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.database import Base, SessionLocal, engine
-from app.routers import auth, guide, incidents, meta, push, reports, teams, witness, ws
+from app.routers import auth, chat, guide, incidents, meta, push, reports, teams, witness, ws
 from app.seed import seed_demo_data
 from app.services import guide as guide_service
 from app.services import guide_model, photo_model, photo_origin
@@ -47,6 +47,7 @@ app.include_router(teams.router)
 app.include_router(meta.router)
 app.include_router(witness.router)
 app.include_router(guide.router)
+app.include_router(chat.router)
 app.include_router(push.router)
 app.include_router(ws.router)
 

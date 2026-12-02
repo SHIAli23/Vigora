@@ -252,6 +252,31 @@ class GuideQuestion(Base):
     report: Mapped["Report"] = relationship()
 
 
+class GuideMessage(Base):
+    """One line in the chat behind the situation guide (see services/guide_chat).
+
+    Each report has its own chat between the person who reported, the automatic assistant and
+    the 112 operator. Answers given here are also stored as GuideQuestion rows, so the analysis,
+    the flags and the operator's guide view work the same way as before.
+    """
+
+    __tablename__ = "guide_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id"), index=True)
+    report_id: Mapped[int] = mapped_column(ForeignKey("reports.id"), index=True)
+    role: Mapped[str] = mapped_column(String(10))  # assistant, citizen or operator
+    kind: Mapped[str] = mapped_column(String(10))  # text, steps, question, answer or notice
+    text: Mapped[str] = mapped_column(String(500))
+    question_key: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    options: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON list of {key, label}
+    steps: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON list of texts
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    # "model" when the local language model understood (or wrote) it; None for the rules.
+    understood_by: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class IncidentEvent(Base):
     """One line in an incident's history, shown to the operator."""
 

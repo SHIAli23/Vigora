@@ -8,6 +8,13 @@ from app.realtime import manager
 from tests.conftest import NEAR, POINT, login, send_report
 
 
+def next_event(ws):
+    """The next event that is not a guide chat message (those come with every new report)."""
+    while (message := ws.receive_json())["event"] == "chat_message":
+        pass
+    return message
+
+
 def test_operator_gets_created_then_updated_incident(client):
     operator = login(client, "operator")
     with client.websocket_connect(f"/ws?token={operator}") as ws:
@@ -15,7 +22,7 @@ def test_operator_gets_created_then_updated_incident(client):
 
         response = send_report(client, login(client, "citizen1"), point=POINT)
         assert response.status_code == 201, response.text
-        created = ws.receive_json()
+        created = next_event(ws)
         assert created["event"] == "incident.created"
         assert created["data"]["id"] == response.json()["incident_id"]
         assert isinstance(created["data"]["urgency"], int)
@@ -25,7 +32,7 @@ def test_operator_gets_created_then_updated_incident(client):
         response = send_report(client, login(client, "citizen2"), point=NEAR)
         assert response.status_code == 201, response.text
         assert response.json()["merged"] is True
-        updated = ws.receive_json()
+        updated = next_event(ws)
         assert updated["event"] == "incident.updated"
         assert updated["data"]["id"] == created["data"]["id"]
         assert updated["data"]["reports_count"] == 2
