@@ -275,45 +275,45 @@
     </div>
   </dialog>
 
-  <!-- Sent confirmation -->
-  <dialog id="sent-sheet" class="sheet sheet-small" aria-labelledby="sent-title">
-    <div class="sheet-body sent-body">
-      <div class="sent-check" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-      </div>
-      <h2 id="sent-title" class="sheet-title">Сигналът е изпратен</h2>
-      <p id="sent-text" class="sent-text"></p>
-      <section id="sent-guide" class="guide-card hidden" aria-labelledby="sent-guide-title">
-        <h3 id="sent-guide-title" class="guide-card-title">Какво да направите сега</h3>
-        <ol id="sent-steps" class="guide-steps-list"></ol>
-        <p class="guide-note">Общи насоки. Следвайте указанията на 112.</p>
-      </section>
-      <button type="button" class="btn btn-primary btn-block" data-close>Добре</button>
-    </div>
-  </dialog>
+  <!-- The guide chat of one report: the citizen, the Vigora assistant and the 112 operator -->
+  <dialog id="chat-sheet" class="chat-screen" aria-labelledby="chat-title">
+    <div class="chat-layout">
+      <a class="chat-danger" href="tel:112">
+        <span>При опасност за живота се обадете на 112</span>
+        <span class="call-pill" aria-hidden="true">112</span>
+      </a>
 
-  <dialog id="guide-sheet" class="sheet sheet-small" aria-labelledby="guide-question-text">
-    <div class="sheet-body">
-      <div class="sheet-head">
-        <p class="question-where">Въпрос от 112</p>
-        <button type="button" class="sheet-close" data-close aria-label="Затвори">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      <header class="chat-head">
+        <button type="button" class="sheet-close chat-back" data-close aria-label="Назад към началото" autofocus>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
         </button>
-      </div>
-
-      <div id="guide-ask">
-        <h2 id="guide-question-text" class="question-text"></h2>
-        <div id="guide-answers" class="guide-answers"></div>
-        <div class="field">
-          <label for="guide-text">Нещо кратко да добавите? <span class="hint">— по желание</span></label>
-          <input id="guide-text" maxlength="200" autocomplete="off">
+        <span class="chat-mark chat-head-mark" aria-hidden="true">V</span>
+        <div class="chat-head-text">
+          <h2 id="chat-title" class="chat-title">Vigora помощник</h2>
+          <p id="chat-sub" class="chat-sub"></p>
         </div>
-        <p id="guide-error" class="error-text hidden" role="alert"></p>
-      </div>
+      </header>
 
-      <div id="guide-done" class="guide-done hidden" role="status">
-        <p class="guide-done-text">Благодарим, 112 вижда отговора.</p>
-        <button type="button" class="btn btn-primary btn-block" data-close>Добре</button>
+      <div id="chat-list" class="chat-list" role="log" aria-live="polite" aria-relevant="additions"
+           aria-label="Съобщения" tabindex="0"></div>
+
+      <div class="chat-foot">
+        <p id="chat-typing" class="chat-typing hidden" role="status">
+          <span class="chat-mark" aria-hidden="true">V</span>пише<i></i><i></i><i></i>
+        </p>
+        <p id="chat-error" class="error-text chat-error hidden" role="alert"></p>
+        <p id="chat-closed" class="hint chat-closed hidden">Случаят е приключен. Можете да четете съобщенията.</p>
+        <form id="chat-form" class="chat-form" novalidate>
+          <div class="chat-input-wrap">
+            <label for="chat-input" class="sr-only">Съобщение до 112</label>
+            <textarea id="chat-input" class="chat-input" rows="1" maxlength="500" autocomplete="off"
+                      placeholder="Напишете какво виждате…" aria-describedby="chat-count"></textarea>
+            <span id="chat-count" class="chat-count" aria-live="off"><span>0</span>/500</span>
+          </div>
+          <button type="submit" class="btn btn-primary chat-send" id="chat-send" aria-label="Изпрати съобщението">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+          </button>
+        </form>
       </div>
     </div>
   </dialog>
@@ -321,6 +321,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="/shared/vigora.js"></script>
+  <script src="/shared/chat.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

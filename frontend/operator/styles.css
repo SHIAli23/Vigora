@@ -1506,3 +1506,108 @@ body[data-app="operator"] {
     max-height: 40vh;
   }
 }
+
+/* ---------- Guide chat with the people who reported (inside "Насоки") ---------- */
+
+.op-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.op-chat-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.op-chat-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.op-chat-tab:hover {
+  color: var(--ink);
+  border-color: var(--line-hover);
+}
+
+.op-chat-tab[aria-selected="true"] {
+  border-color: var(--orange);
+  background: var(--orange-soft);
+  color: var(--orange-text);
+}
+
+.op-chat-tab:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.op-chat-tab.danger {
+  border-color: var(--red-line-strong);
+}
+
+.op-chat-danger-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--emergency);
+}
+
+.op-chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 420px;
+  min-height: 120px;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--canvas);
+}
+
+.op-chat-list:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.op-chat-list .chat-bubble {
+  font-size: 14px;
+}
+
+.op-chat-list .chat-steps {
+  font-size: 14px;
+}
+
+/* A danger notice stands out in the operator's view too. */
+.op-chat-list .chat-msg.kind-notice .chat-notice {
+  box-shadow: 0 0 0 3px var(--red-soft);
+}
+
+.op-chat-error {
+  margin: 0;
+}
+
+.op-chat-form .chat-input {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.op-chat-form .chat-send {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+}

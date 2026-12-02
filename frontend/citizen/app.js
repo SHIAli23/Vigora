@@ -1,4 +1,5 @@
-/* Citizen app: login, registration, the home screen with the incident types and sending a report. */
+/* Citizen app: login, registration, the home screen with the incident types, sending a report and
+ * the guide chat ("Vigora помощник") of each report. */
 (function () {
   "use strict";
 
@@ -105,9 +106,8 @@
     Vigora.logout();
     socket = null;
     if (reportSheet.open) reportSheet.close();
-    if (sentSheet.open) sentSheet.close();
     resetWitness();
-    resetGuide();
+    resetChat();
     listRequest++; // drop a list that is still loading
     reportList.innerHTML = "";
     reportCount.textContent = "";
@@ -191,7 +191,6 @@
   var MAX_PEOPLE = 100;
 
   var reportSheet = document.getElementById("report-sheet");
-  var sentSheet = document.getElementById("sent-sheet");
   var reportForm = document.getElementById("report-form");
   var reportError = document.getElementById("report-error");
   var reportSubmit = document.getElementById("report-submit");
@@ -360,9 +359,8 @@
     try {
       var result = await Vigora.request("/api/reports", { method: "POST", form: data });
       reportSheet.close();
-      document.getElementById("sent-text").textContent = sentMessage(result);
-      showSentGuide(result.guide);
-      sentSheet.showModal();
+      // The chat opens at once: the steps and the first question are already in it.
+      openChat(result.report_id, { intro: sentMessage(result), typeLabel: currentType.label });
       loadMyReports();
     } catch (e) {
       showReportError(e.message);
@@ -371,21 +369,8 @@
     }
   });
 
-  // The steps from the situation guide, as a numbered list. The closing "follow 112" line is
-  // already in the note under the list, so it is not repeated.
-  var ALWAYS_STEP = "Следвайте указанията на 112.";
-
-  function showSentGuide(guide) {
-    var box = document.getElementById("sent-guide");
-    var steps = ((guide && guide.steps) || []).filter(function (s) { return s !== ALWAYS_STEP; });
-    document.getElementById("sent-steps").innerHTML = steps.map(function (s) {
-      return "<li>" + Vigora.escapeHtml(s) + "</li>";
-    }).join("");
-    box.classList.toggle("hidden", !steps.length);
-  }
-
   // Close buttons, and a click on the dark area around a sheet. Escape is handled by <dialog>.
-  [reportSheet, sentSheet].forEach(function (sheet) {
+  [reportSheet].forEach(function (sheet) {
     sheet.addEventListener("click", function (event) {
       if (event.target.closest("[data-close]") || event.target === sheet) sheet.close();
     });
@@ -431,7 +416,7 @@
       (report.description ? '<p class="report-desc">' + Vigora.escapeHtml(report.description) + "</p>" : "") +
       trackHtml(report.status) +
       '<p class="report-meta">' + Vigora.escapeHtml(meta) + "</p>" +
-      reportQuestionsHtml(report) +
+      chatButtonHtml(report) +
       "</article>"
     );
   }
@@ -447,17 +432,17 @@
       } catch (e) {
         /* ignore */
       }
-      try {
-        guideOpen = await Vigora.request("/api/guide/questions"); // questions from 112 waiting for me
-      } catch (e) {
-        /* the list also works without them */
-      }
       if (request !== listRequest) return;
+      myReports = reports;
       reportCount.textContent = reports.length ? String(reports.length) : "";
       reportList.innerHTML = reports.length
         ? reports.map(function (r) { return reportHtml(r, highlightId); }).join("")
         : '<p class="report-empty">Още нямате подадени сигнали.</p>';
-      guideOpen.forEach(function (q) { enqueueGuide(q, false); }); // also when the app is opened
+      if (chat) {
+        var shown = findReport(chat.reportId);
+        if (shown) setChatClosed(OPEN_STATUSES.indexOf(shown.status) === -1);
+      }
+      loadUnread(reports);
     } catch (e) {
       if (request !== listRequest) return;
       reportList.innerHTML = '<p class="error-text">' + Vigora.escapeHtml(e.message) + "</p>";
@@ -852,145 +837,347 @@
     renderWitnessLocation();
   }
 
-  // ---------- Questions from 112 (situation guide) ----------
+  // ---------- Guide chat: the citizen, the Vigora assistant and the 112 operator ----------
 
-  var guideSheet = document.getElementById("guide-sheet");
-  var guideAsk = document.getElementById("guide-ask");
-  var guideDone = document.getElementById("guide-done");
-  var guideAnswers = document.getElementById("guide-answers");
-  var guideText = document.getElementById("guide-text");
-  var guideError = document.getElementById("guide-error");
+  var chatSheet = document.getElementById("chat-sheet");
+  var chatList = document.getElementById("chat-list");
+  var chatForm = document.getElementById("chat-form");
+  var chatInput = document.getElementById("chat-input");
+  var chatSend = document.getElementById("chat-send");
+  var chatCount = document.querySelector("#chat-count span");
+  var chatTyping = document.getElementById("chat-typing");
+  var chatError = document.getElementById("chat-error");
+  var chatClosedNote = document.getElementById("chat-closed");
 
-  var guideOpen = []; // open questions, for the cards under the reports
-  var guideQueue = []; // questions waiting to be shown in the sheet, oldest first
-  var guideSeen = {}; // question ids already queued, so one never pops up twice
-  var guideCurrent = null;
-  var guideSending = false;
+  var CHAT_MAX = 500;
+  var OPEN_STATUSES = ["new", "assigned", "accepted", "on_scene"];
+  var UNREAD_CHECK_MAX = 5; // open reports whose chat is checked for new messages
+  var LOCAL_ID_BASE = 1e12; // ids of messages still being sent: after every real id
 
-  function capitalize(text) {
-    return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+  var chat = null; // the open chat: {reportId, messages, closed, sending}
+  var chatRequest = 0;
+  var localId = 0;
+  var myReports = []; // the last loaded "Моите сигнали"
+  var unread = {}; // report id -> messages from 112 not seen yet
+
+  // The newest message id seen per report, kept in this browser per account.
+  function seenKey() {
+    return "vigora.citizen.chatSeen." + (Vigora.session && Vigora.session.user ? Vigora.session.user.id : "");
   }
 
-  // Under a report in "Моите сигнали": its open questions with a button to answer.
-  function reportQuestionsHtml(report) {
-    var mine = guideOpen.filter(function (q) { return q.incident_id === report.incident_id; });
-    return mine.map(function (q) {
-      return (
-        '<div class="report-question">' +
-        '<p><span class="report-question-from">Въпрос от 112:</span> ' + Vigora.escapeHtml(q.question) + "</p>" +
-        '<button type="button" class="btn btn-primary" data-guide-question="' + q.id + '">Отговорете</button>' +
-        "</div>"
-      );
-    }).join("");
+  function seenMap() {
+    try {
+      return JSON.parse(localStorage.getItem(seenKey()) || "{}") || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function markSeen(reportId, messages) {
+    var last = 0;
+    messages.forEach(function (m) { if (!m.local && m.id > last) last = m.id; });
+    unread[reportId] = 0;
+    var seen = seenMap();
+    if ((seen[reportId] || 0) >= last) return;
+    seen[reportId] = last;
+    try {
+      localStorage.setItem(seenKey(), JSON.stringify(seen));
+    } catch (e) {
+      /* only the badge depends on it */
+    }
+  }
+
+  function countUnread(reportId, messages) {
+    var seen = seenMap()[reportId] || 0;
+    return messages.filter(function (m) { return m.role !== "citizen" && m.id > seen; }).length;
+  }
+
+  function findReport(reportId) {
+    return myReports.filter(function (r) { return r.id === reportId; })[0] || null;
+  }
+
+  // ----- "Моите сигнали": a chat button with the unread badge under each report -----
+
+  var CHAT_ICON =
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12z"/></svg>';
+
+  function chatButtonHtml(report) {
+    var count = unread[report.id] || 0;
+    var label = count ? "Vigora помощник, " + count + (count === 1 ? " ново съобщение" : " нови съобщения") : "Vigora помощник";
+    return (
+      '<button type="button" class="btn report-chat" data-chat-report="' + report.id + '" aria-label="' + label + '">' +
+      CHAT_ICON + "<span>Vigora помощник</span>" +
+      (count ? '<span class="chat-badge" aria-hidden="true">' + count + "</span>" : "") +
+      "</button>"
+    );
+  }
+
+  function updateBadges() {
+    reportList.querySelectorAll("[data-chat-report]").forEach(function (button) {
+      var report = findReport(Number(button.dataset.chatReport));
+      if (report) button.outerHTML = chatButtonHtml(report);
+    });
+  }
+
+  // Unread messages of the newest open reports (a closed case gets no new questions).
+  async function loadUnread(reports) {
+    var open = reports.filter(function (r) { return OPEN_STATUSES.indexOf(r.status) !== -1; }).slice(0, UNREAD_CHECK_MAX);
+    await Promise.all(open.map(async function (r) {
+      try {
+        var data = await Vigora.request("/api/reports/" + r.id + "/chat");
+        unread[r.id] = chat && chat.reportId === r.id ? 0 : countUnread(r.id, data.messages);
+      } catch (e) {
+        /* the badge is an extra */
+      }
+    }));
+    updateBadges();
   }
 
   reportList.addEventListener("click", function (event) {
-    var button = event.target.closest("[data-guide-question]");
-    if (!button) return;
-    var id = Number(button.dataset.guideQuestion);
-    var question = guideOpen.filter(function (q) { return q.id === id; })[0];
-    if (question) showGuideQuestion(question);
+    var button = event.target.closest("[data-chat-report]");
+    if (button) openChat(Number(button.dataset.chatReport));
   });
 
-  function enqueueGuide(question, isNew) {
-    if (!question || guideSeen[question.id]) return;
-    guideSeen[question.id] = true;
-    guideQueue.push(question);
-    if (isNew && navigator.vibrate) navigator.vibrate([200, 100, 200]);
-    if (!guideCurrent) showNextGuideQuestion();
+  // ----- The chat screen -----
+
+  function showChatError(text) {
+    chatError.textContent = text || "";
+    chatError.classList.toggle("hidden", !text);
   }
 
-  function showNextGuideQuestion() {
-    if (guideCurrent) return;
-    // A witness question has its own countdown: let it go first.
-    if (questionSheet.open) return;
-    var next = guideQueue.shift();
-    if (next) showGuideQuestion(next);
+  function setTyping(on) {
+    chatTyping.classList.toggle("hidden", !on);
+    if (on) VigoraChat.scrollToEnd(chatList);
   }
 
-  function setGuideSending(value) {
-    guideSending = value;
-    guideAnswers.querySelectorAll("button").forEach(function (button) { button.disabled = value; });
+  function updateCount() {
+    var length = chatInput.value.length;
+    chatCount.textContent = length;
+    chatCount.parentNode.classList.toggle("near", length > CHAT_MAX - 50);
   }
 
-  function showGuideError(text) {
-    guideError.textContent = text || "";
-    guideError.classList.toggle("hidden", !text);
+  function updateSendState() {
+    var empty = !chatInput.value.trim();
+    chatSend.disabled = !chat || chat.sending || chat.closed || empty;
   }
 
-  function showGuideQuestion(question) {
-    guideCurrent = question;
-    document.getElementById("guide-question-text").textContent = question.question;
-    guideAnswers.innerHTML = question.options.map(function (o, i) {
-      return (
-        '<button type="button" class="btn btn-answer' + (i === 0 ? " btn-primary" : "") + '" data-option="' +
-        Vigora.escapeHtml(o.key) + '">' + Vigora.escapeHtml(capitalize(o.label)) + "</button>"
-      );
-    }).join("");
-    guideText.value = "";
-    showGuideError("");
-    setGuideSending(false);
-    guideAsk.classList.remove("hidden");
-    guideDone.classList.add("hidden");
-    if (!guideSheet.open) guideSheet.showModal();
+  // Let the field grow with the text, up to its max-height.
+  function fitInput() {
+    chatInput.style.height = "auto";
+    chatInput.style.height = chatInput.scrollHeight + 2 + "px";
   }
 
-  async function answerGuide(option) {
-    if (!guideCurrent || guideSending) return;
-    var question = guideCurrent;
-    showGuideError("");
-    setGuideSending(true);
+  function setChatClosed(closed) {
+    chat.closed = closed;
+    chatForm.classList.toggle("hidden", closed);
+    chatClosedNote.classList.toggle("hidden", !closed);
+  }
+
+  function messageNode(m, waiting, isNew) {
+    var holder = document.createElement("div");
+    holder.innerHTML = VigoraChat.messageHtml(m, {
+      viewer: "citizen",
+      waiting: Boolean(waiting[m.id]),
+      canAnswer: !chat.closed && !chat.sending,
+      isNew: isNew,
+    });
+    return holder.firstChild;
+  }
+
+  // Draw the whole list (when it opens, or after a failed send).
+  function renderChat() {
+    var intro = chatList.querySelector(".chat-intro");
+    var waiting = VigoraChat.waitingIds(chat.messages);
+    chatList.innerHTML = "";
+    if (intro) chatList.appendChild(intro);
+    chat.messages.forEach(function (m) { chatList.appendChild(messageNode(m, waiting, false)); });
+    chatList.scrollTop = chatList.scrollHeight;
+  }
+
+  // Add new messages at the bottom; the list is a live region, so only additions are announced.
+  function addMessages(incoming) {
+    if (!chat) return;
+    var known = {};
+    chat.messages.forEach(function (m) { known[m.id] = true; });
+    var fresh = (incoming || []).filter(function (m) { return m && m.report_id === chat.reportId && !known[m.id]; });
+    // My message from the server replaces the oldest one still being sent.
+    fresh.forEach(function (m) {
+      if (m.role !== "citizen") return;
+      var local = chat.messages.filter(function (x) { return x.local; })[0];
+      if (!local) return;
+      chat.messages.splice(chat.messages.indexOf(local), 1);
+      var node = chatList.querySelector('.chat-msg[data-id="' + local.id + '"]');
+      if (node) node.remove();
+    });
+    var added = VigoraChat.merge(chat.messages, fresh);
+    if (!added.length) return;
+
+    var waiting = VigoraChat.waitingIds(chat.messages);
+    added.forEach(function (m) {
+      var before = m.local ? null : chatList.querySelector(".chat-msg.is-sending");
+      chatList.insertBefore(messageNode(m, waiting, true), before);
+    });
+    // Answered questions lose their buttons.
+    chatList.querySelectorAll(".chat-replies").forEach(function (group) {
+      if (!waiting[Number(group.closest(".chat-msg").dataset.id)]) group.remove();
+    });
+    if (document.visibilityState === "visible") markSeen(chat.reportId, chat.messages);
+    VigoraChat.scrollToEnd(chatList);
+  }
+
+  async function loadChat() {
+    var request = ++chatRequest;
+    var id = chat.reportId;
     try {
-      await Vigora.request("/api/guide/questions/" + question.id, {
-        method: "POST",
-        json: { answer: option, text: guideText.value.trim().slice(0, 200) },
-      });
-      guideOpen = guideOpen.filter(function (q) { return q.id !== question.id; });
-      guideAsk.classList.add("hidden");
-      guideDone.classList.remove("hidden");
-      guideDone.querySelector("button").focus();
-      loadMyReports();
+      var data = await Vigora.request("/api/reports/" + id + "/chat");
+      if (request !== chatRequest || !chat || chat.reportId !== id) return;
+      var locals = chat.messages.filter(function (m) { return m.local; });
+      chat.messages = [];
+      VigoraChat.merge(chat.messages, data.messages.concat(locals));
+      renderChat();
+      markSeen(id, chat.messages);
+      updateBadges();
     } catch (e) {
-      setGuideSending(false);
-      if (e.status) {
-        // Refused (already answered, or the case is closed): say why and go on.
-        Vigora.toast(e.message, { error: true });
-        guideOpen = guideOpen.filter(function (q) { return q.id !== question.id; });
-        guideSheet.close();
-        loadMyReports();
-      } else {
-        showGuideError(e.message); // no connection: keep it so the citizen can try again
+      if (request === chatRequest) showChatError(e.message);
+    }
+  }
+
+  // intro: a line about the report that was just sent, shown above the messages.
+  function openChat(reportId, options) {
+    options = options || {};
+    var report = findReport(reportId);
+    chat = { reportId: reportId, messages: [], closed: false, sending: false };
+    chatRequest++;
+    chatList.innerHTML = options.intro
+      ? '<p class="chat-intro">' + Vigora.escapeHtml(options.intro) + "</p>"
+      : "";
+    var typeLabel = options.typeLabel || (report ? report.type_label : "");
+    document.getElementById("chat-sub").textContent = typeLabel ? "Сигнал: " + typeLabel : "Вашият сигнал";
+    setChatClosed(Boolean(report) && OPEN_STATUSES.indexOf(report.status) === -1);
+    showChatError("");
+    setTyping(false);
+    chatInput.value = "";
+    updateCount();
+    fitInput();
+    updateSendState();
+    if (!chatSheet.open) chatSheet.showModal();
+    loadChat();
+  }
+
+  async function sendChat(body, shownText) {
+    if (!chat || chat.sending || chat.closed) return;
+    var id = chat.reportId;
+    var local = {
+      id: LOCAL_ID_BASE + ++localId,
+      local: true,
+      report_id: id,
+      role: "citizen",
+      kind: body.text ? "text" : "answer",
+      text: shownText,
+      question_key: body.question_key || null,
+    };
+    chat.sending = true;
+    showChatError("");
+    if (body.text) {
+      chatInput.value = "";
+      updateCount();
+      fitInput();
+    }
+    updateSendState();
+    addMessages([local]);
+    setTyping(true);
+    try {
+      var result = await Vigora.request("/api/reports/" + id + "/chat", { method: "POST", json: body });
+      if (chat && chat.reportId === id) addMessages(result.messages);
+    } catch (e) {
+      if (!chat || chat.reportId !== id) return;
+      chat.messages = chat.messages.filter(function (m) { return m.id !== local.id; });
+      if (body.text && !chatInput.value) {
+        chatInput.value = body.text; // nothing typed is lost
+        updateCount();
+        fitInput();
+      }
+      showChatError(e.message);
+      if (e.status === 409) loadMyReports(); // the case may have closed
+      renderChat();
+    } finally {
+      if (chat && chat.reportId === id) {
+        chat.sending = false;
+        setTyping(false);
+        updateSendState();
       }
     }
   }
 
-  guideAnswers.addEventListener("click", function (event) {
-    var button = event.target.closest("[data-option]");
-    if (button && !button.disabled) answerGuide(button.dataset.option);
+  chatList.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-reply-key]");
+    if (!button || !chat || chat.sending) return;
+    button.closest(".chat-replies").querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+    sendChat({ question_key: button.dataset.replyKey, option: button.dataset.replyOption }, button.textContent);
   });
 
-  guideSheet.addEventListener("click", function (event) {
-    if (event.target.closest("[data-close]") || event.target === guideSheet) guideSheet.close();
+  chatForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    var text = chatInput.value.trim().slice(0, CHAT_MAX);
+    if (text) sendChat({ text: text }, text);
   });
 
-  // Closed (answered, "Добре", the button or Escape): show the next one. An unanswered question
-  // stays under its report, where it can be answered later.
-  guideSheet.addEventListener("close", function () {
-    guideCurrent = null;
-    showNextGuideQuestion();
+  // Enter sends; Shift+Enter makes a new line. Not while a word is being composed (IME).
+  chatInput.addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      if (!chatSend.disabled) chatForm.requestSubmit();
+    }
   });
 
-  // A witness question was shown first: the waiting questions from 112 come after it.
-  questionSheet.addEventListener("close", function () {
-    setTimeout(showNextGuideQuestion, 0);
+  chatInput.addEventListener("input", function () {
+    updateCount();
+    fitInput();
+    updateSendState();
   });
 
-  function resetGuide() {
-    guideOpen = [];
-    guideQueue = [];
-    guideSeen = {};
-    guideCurrent = null;
-    if (guideSheet.open) guideSheet.close();
+  chatSheet.addEventListener("click", function (event) {
+    if (event.target.closest("[data-close]")) chatSheet.close();
+  });
+
+  chatSheet.addEventListener("close", function () {
+    chat = null;
+    chatRequest++;
+    updateBadges();
+  });
+
+  // Back to the app after a while: what came in meanwhile counts as seen now.
+  document.addEventListener("visibilitychange", function () {
+    if (chat && document.visibilityState === "visible") {
+      markSeen(chat.reportId, chat.messages);
+      updateBadges();
+    }
+  });
+
+  function onChatMessage(m) {
+    if (chat && m.report_id === chat.reportId) {
+      addMessages([m]);
+      if (m.role === "operator" && navigator.vibrate) navigator.vibrate(150);
+      return;
+    }
+    if (m.role === "citizen") return;
+    unread[m.report_id] = (unread[m.report_id] || 0) + 1;
+    if (!findReport(m.report_id)) loadMyReports();
+    else updateBadges();
+    if (m.kind === "notice") {
+      Vigora.toast("Важно съобщение от 112. Отворете Vigora помощник.", { error: true });
+    } else if (m.role === "operator") {
+      Vigora.toast("Ново съобщение от оператор 112.");
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    }
+  }
+
+  function resetChat() {
+    unread = {};
+    myReports = [];
+    if (chatSheet.open) chatSheet.close();
+    chat = null;
   }
 
   // ---------- Live events ----------
@@ -1001,9 +1188,8 @@
       loadMyReports(data.incident_id);
     } else if (event === "witness.question") {
       enqueue(data, true);
-    } else if (event === "guide_question") {
-      enqueueGuide(data, true);
-      loadMyReports(data.incident_id);
+    } else if (event === "chat_message") {
+      onChatMessage(data);
     }
   }
 
@@ -1011,6 +1197,7 @@
   function onOpen() {
     shareLocation();
     loadPendingQuestions();
+    if (chat) loadChat(); // messages that came while offline
   }
 
   function startApp() {

@@ -244,6 +244,7 @@
       guide = null;
       guideStepsOpen = false;
       askingKeys.clear();
+      resetChat();
       detailBody.innerHTML = '<p class="hint detail-loading">Зареждане…</p>';
     }
     detailId = id;
@@ -257,6 +258,7 @@
     detailRequest++;
     guideRequest++;
     clearTimeout(guideTimer);
+    resetChat();
     detailId = null;
     detail = null;
     guide = null;
@@ -268,6 +270,7 @@
   async function loadDetail() {
     if (detailId === null) return;
     loadGuide();
+    loadChat();
     var request = ++detailRequest;
     var id = detailId;
     try {
@@ -504,6 +507,240 @@
     return '<section class="detail-section"><h3>История</h3><ol class="history">' + items.join("") + "</ol></section>";
   }
 
+  // ---------- Guide chat with the people who reported ----------
+  //
+  // One DOM node for the whole incident, moved into the "Насоки" section on every render, so
+  // a live update never wipes what the operator is typing.
+
+  var OPERATOR_CHAT_MAX = 300;
+  var chatData = null; // GET /api/incidents/{id}/chat: {incident_id, reports, messages}
+  var chatTab = null; // report id of the chat shown
+  var chatRequest = 0;
+  var chatSending = false;
+
+  var chatNode = document.createElement("div");
+  chatNode.className = "op-chat";
+  chatNode.innerHTML =
+    '<h4 class="guide-subtitle" id="op-chat-title">Чат с подателя</h4>' +
+    '<div class="op-chat-tabs hidden" role="tablist" aria-label="Податели"></div>' +
+    '<div class="op-chat-list" role="log" aria-live="polite" aria-relevant="additions" ' +
+    'aria-labelledby="op-chat-title" tabindex="0"><p class="hint">Зареждане…</p></div>' +
+    '<p class="error-text op-chat-error hidden" role="alert"></p>' +
+    '<form class="chat-form op-chat-form" novalidate>' +
+    '<div class="chat-input-wrap">' +
+    '<label for="op-chat-input" class="sr-only">Съобщение до подателя</label>' +
+    '<textarea id="op-chat-input" class="chat-input" rows="1" maxlength="300" autocomplete="off" ' +
+    'placeholder="Напишете на подателя…" aria-describedby="op-chat-count"></textarea>' +
+    '<span id="op-chat-count" class="chat-count" aria-live="off"><span>0</span>/300</span>' +
+    "</div>" +
+    '<button type="submit" class="btn btn-primary chat-send" aria-label="Изпрати съобщението на подателя">' +
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>' +
+    "</button></form>";
+
+  var chatTabs = chatNode.querySelector(".op-chat-tabs");
+  var chatList = chatNode.querySelector(".op-chat-list");
+  var chatForm = chatNode.querySelector(".op-chat-form");
+  var chatInput = chatNode.querySelector(".chat-input");
+  var chatCount = chatNode.querySelector(".chat-count span");
+  var chatSendButton = chatNode.querySelector(".chat-send");
+  var chatError = chatNode.querySelector(".op-chat-error");
+
+  function reportNumber(reportId) {
+    var report = chatData && chatData.reports.filter(function (r) { return r.id === reportId; })[0];
+    return report ? report.number : null;
+  }
+
+  function tabMessages(reportId) {
+    return chatData ? chatData.messages.filter(function (m) { return m.report_id === reportId; }) : [];
+  }
+
+  function resetChat() {
+    chatRequest++;
+    chatData = null;
+    chatTab = null;
+    chatInput.value = "";
+    chatTabs.innerHTML = "";
+    chatTabs.classList.add("hidden");
+    chatList.innerHTML = '<p class="hint">Зареждане…</p>';
+    showChatError("");
+    updateChatForm();
+  }
+
+  function showChatError(text) {
+    chatError.textContent = text || "";
+    chatError.classList.toggle("hidden", !text);
+  }
+
+  function updateChatForm() {
+    var open = Boolean(detail) && OPEN_STATUSES.indexOf(detail.status) !== -1;
+    chatForm.classList.toggle("hidden", !open || !chatData || !chatTab);
+    var length = chatInput.value.length;
+    chatCount.textContent = length;
+    chatCount.parentNode.classList.toggle("near", length > OPERATOR_CHAT_MAX - 30);
+    chatSendButton.disabled = chatSending || !chatInput.value.trim();
+    chatInput.style.height = "auto";
+    chatInput.style.height = chatInput.scrollHeight + 2 + "px";
+  }
+
+  // Tabs per person who reported, only when there is more than one. A tab with a danger
+  // notice is marked, so it is not missed.
+  function renderChatTabs() {
+    var reports = chatData ? chatData.reports : [];
+    chatTabs.classList.toggle("hidden", reports.length < 2);
+    chatTabs.innerHTML = reports.map(function (r) {
+      var selected = r.id === chatTab;
+      var danger = tabMessages(r.id).some(function (m) { return m.kind === "notice"; });
+      return (
+        '<button type="button" role="tab" class="op-chat-tab' + (danger ? " danger" : "") + '" data-chat-tab="' + r.id +
+        '" aria-selected="' + selected + '" tabindex="' + (selected ? 0 : -1) + '">' +
+        "Подател " + r.number + (danger ? ' <span class="op-chat-danger-dot" aria-label="има опасност"></span>' : "") +
+        "</button>"
+      );
+    }).join("");
+  }
+
+  function chatMessageHtml(m, waiting, isNew) {
+    return VigoraChat.messageHtml(m, { viewer: "operator", waiting: Boolean(waiting[m.id]), isNew: isNew });
+  }
+
+  function renderChatList() {
+    if (!chatData) return;
+    var messages = tabMessages(chatTab);
+    var waiting = VigoraChat.waitingIds(messages);
+    chatList.innerHTML = messages.length
+      ? messages.map(function (m) { return chatMessageHtml(m, waiting, false); }).join("")
+      : '<p class="hint">Още няма съобщения.</p>';
+    chatList.scrollTop = chatList.scrollHeight;
+  }
+
+  function renderChat() {
+    renderChatTabs();
+    renderChatList();
+    updateChatForm();
+  }
+
+  async function loadChat() {
+    if (detailId === null) return;
+    var request = ++chatRequest;
+    var id = detailId;
+    try {
+      var data = await Vigora.request("/api/incidents/" + id + "/chat");
+      if (request !== chatRequest || id !== detailId) return;
+      // Same incident and the same people: only add what is new, so the live region doesn't
+      // read the whole chat again after every refresh of the detail.
+      var sameReports = chatData && chatData.incident_id === data.incident_id &&
+        chatData.reports.length === data.reports.length;
+      if (sameReports) {
+        data.messages.forEach(addChatMessage);
+        return;
+      }
+      chatData = data;
+      var ids = data.reports.map(function (r) { return r.id; });
+      if (ids.indexOf(chatTab) === -1) chatTab = ids.length ? ids[ids.length - 1] : null; // the newest report
+      renderChat();
+    } catch (e) {
+      if (request === chatRequest) chatList.innerHTML = '<p class="error-text">' + Vigora.escapeHtml(e.message) + "</p>";
+    }
+  }
+
+  // A live message: added at the bottom when its tab is shown; the tabs show where it went.
+  function addChatMessage(m) {
+    if (!chatData || m.incident_id !== chatData.incident_id) return;
+    if (reportNumber(m.report_id) === null) {
+      loadChat(); // a new report joined the incident
+      return;
+    }
+    var added = VigoraChat.merge(chatData.messages, [m]);
+    if (!added.length) return;
+    if (m.report_id !== chatTab) {
+      renderChatTabs();
+      return;
+    }
+    var messages = tabMessages(chatTab);
+    var waiting = VigoraChat.waitingIds(messages);
+    var empty = chatList.querySelector(".hint");
+    if (empty) empty.remove();
+    var holder = document.createElement("div");
+    holder.innerHTML = chatMessageHtml(m, waiting, true);
+    chatList.appendChild(holder.firstChild);
+    // A question that got its answer no longer waits.
+    chatList.querySelectorAll(".chat-options").forEach(function (line) {
+      if (!waiting[Number(line.closest(".chat-msg").dataset.id)]) line.remove();
+    });
+    if (m.kind === "notice") renderChatTabs();
+    VigoraChat.scrollToEnd(chatList);
+  }
+
+  chatTabs.addEventListener("click", function (event) {
+    var tab = event.target.closest("[data-chat-tab]");
+    if (!tab) return;
+    chatTab = Number(tab.dataset.chatTab);
+    renderChat();
+    renderDetail(); // "Попитай подателя" now sends to this person
+    var selected = chatTabs.querySelector('[aria-selected="true"]');
+    if (selected) selected.focus();
+  });
+
+  // Arrow keys move between the tabs, as in any tab list.
+  chatTabs.addEventListener("keydown", function (event) {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    var tabs = Array.prototype.slice.call(chatTabs.querySelectorAll("[data-chat-tab]"));
+    var index = tabs.indexOf(document.activeElement);
+    if (index === -1) return;
+    event.preventDefault();
+    var next = tabs[(index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+    next.click();
+  });
+
+  chatForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    var text = chatInput.value.trim().slice(0, OPERATOR_CHAT_MAX);
+    if (!text || chatSending || detailId === null || !chatTab) return;
+    var id = detailId;
+    chatSending = true;
+    showChatError("");
+    updateChatForm();
+    try {
+      var message = await Vigora.request("/api/incidents/" + id + "/chat", {
+        method: "POST",
+        json: { report_id: chatTab, text: text },
+      });
+      if (id === detailId) {
+        chatInput.value = "";
+        addChatMessage(message);
+      }
+    } catch (e) {
+      if (id === detailId) showChatError(e.message);
+    } finally {
+      chatSending = false;
+      updateChatForm();
+    }
+  });
+
+  chatInput.addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      if (!chatSendButton.disabled) chatForm.requestSubmit();
+    }
+  });
+
+  chatInput.addEventListener("input", updateChatForm);
+
+  // Put the chat node into its place after the detail was drawn again, keeping the focus, the
+  // cursor and the scroll position of the messages.
+  function placeChat(focused, selection, listScroll) {
+    var slot = detailBody.querySelector('[data-slot="chat"]');
+    if (!slot) return;
+    slot.replaceWith(chatNode);
+    chatList.scrollTop = listScroll;
+    updateChatForm();
+    if (focused && chatNode.contains(focused)) {
+      focused.focus({ preventScroll: true });
+      if (selection && focused.setSelectionRange) focused.setSelectionRange(selection[0], selection[1]);
+    }
+  }
+
   // ---------- Situation guide ----------
 
   function toDate(value) {
@@ -585,9 +822,11 @@
       state = '<span class="guide-known">от текста: ' + Vigora.escapeHtml(q.known_answer ? q.known_answer.label : "") + "</span>";
     } else {
       var sending = askingKeys.has(q.key);
+      var number = reportNumber(chatTab);
+      var target = number && chatData.reports.length > 1 ? "Попитай подател " + number : "Попитай подателя";
       state = '<button type="button" class="btn btn-small btn-quiet" data-action="ask" data-key="' +
-        Vigora.escapeHtml(q.key) + '"' + (canAsk && !sending ? "" : " disabled") + ">" +
-        (sending ? "Изпращане…" : "Попитай подателя") + "</button>";
+        Vigora.escapeHtml(q.key) + '" title="Въпросът отива в чата"' + (canAsk && !sending ? "" : " disabled") + ">" +
+        (sending ? "Изпращане…" : target) + "</button>";
     }
     var note = q.status === "answered" && q.asked.answer_text
       ? '<p class="guide-answer-text">„' + Vigora.escapeHtml(q.asked.answer_text) + "“</p>"
@@ -601,8 +840,9 @@
 
   function guideHtml(d, open) {
     var title = '<section class="detail-section guide-section" aria-labelledby="guide-title"><h3 id="guide-title">Насоки</h3>';
+    var chatSlot = '<div data-slot="chat"></div>';
     if (!guide || guide.incident_id !== d.id) {
-      return title + '<p class="hint">Зареждане…</p></section>';
+      return title + '<p class="hint">Зареждане…</p>' + chatSlot + "</section>";
     }
     var auto = guide.source_label === AUTO_SOURCE;
     var summary =
@@ -626,7 +866,7 @@
       ? '<h4 class="guide-subtitle">Попитайте</h4><ul class="guide-questions">' +
         guide.questions.map(function (q) { return guideQuestionHtml(q, open && !busy); }).join("") + "</ul>"
       : "";
-    return title + summary + flags + steps + questions + "</section>";
+    return title + summary + flags + steps + questions + chatSlot + "</section>";
   }
 
   async function askQuestion(key) {
@@ -635,10 +875,12 @@
     askingKeys.add(key);
     renderDetail();
     try {
-      var view = await Vigora.request("/api/incidents/" + id + "/guide/questions", { method: "POST", json: { key: key } });
+      var body = { key: key };
+      if (chatTab) body.report_id = chatTab; // the person whose chat is shown
+      var view = await Vigora.request("/api/incidents/" + id + "/guide/questions", { method: "POST", json: body });
       askingKeys.delete(key);
       if (id === detailId) showGuide(view);
-      Vigora.toast("Въпросът е изпратен на подателя.");
+      Vigora.toast("Въпросът е изпратен в чата.");
     } catch (e) {
       askingKeys.delete(key);
       Vigora.toast(e.message, { error: true });
@@ -656,6 +898,9 @@
     var d = detail;
     var open = OPEN_STATUSES.indexOf(d.status) !== -1;
     var scroll = detailBody.scrollTop;
+    var focused = chatNode.contains(document.activeElement) ? document.activeElement : null;
+    var selection = focused && "selectionStart" in focused ? [focused.selectionStart, focused.selectionEnd] : null;
+    var listScroll = chatList.scrollTop;
     detailBody.innerHTML =
       headerHtml(d) +
       guideHtml(d, open) +
@@ -666,6 +911,7 @@
       photosHtml(d) +
       (open ? actionsHtml() : "") +
       historyHtml(d);
+    placeChat(focused, selection, listScroll);
     detailBody.scrollTop = scroll;
     loadPhotos(d);
   }
@@ -902,6 +1148,11 @@
       loadDetail(); // the free teams to choose from may have changed
     } else if (event === "guide_updated") {
       if (data && data.incident_id === detailId) showGuide(data);
+    } else if (event === "chat_message") {
+      if (data && data.incident_id === detailId) addChatMessage(data);
+    } else if (event === "guide_danger") {
+      var labels = (data.flags || []).map(function (f) { return f.label; }).join(", ");
+      Vigora.toast("Опасност по думите на подателя (случай " + data.incident_id + "): " + labels, { error: true, ms: 8000 });
     } else if (event === "demo.reset") {
       clearIncidents();
       loadStats();
