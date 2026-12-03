@@ -6,13 +6,13 @@ import { Alert, Image, Modal, Pressable, StyleSheet, Text, View } from "react-na
 
 import * as api from "./api";
 import { formatDistance, toDate } from "./format";
-import { alpha, colors, fonts } from "./theme";
+import { alpha, colors, createStyles, fonts, fs } from "./theme";
 import { Button, Eyebrow, Sheet, Toast, text } from "./ui";
 
 const OPEN_STATUSES = ["new", "assigned", "accepted", "on_scene"];
 const LEVEL_WORDS = { critical: "критичен", high: "висок", medium: "среден", low: "нисък" };
 // The same levels as the operator panel: red, orange, amber, grey.
-const LEVEL_COLORS = { critical: colors.red, high: colors.orange, medium: colors.amber, low: colors.inkFaint };
+const levelColors = () => ({ critical: colors.red, high: colors.orange, medium: colors.amber, low: colors.inkFaint });
 
 function clock(value) {
   const date = toDate(value);
@@ -97,7 +97,7 @@ export default function IncidentDetail({ incidentId, version, onClose, onChanged
 
   const d = detail;
   const open = d && OPEN_STATUSES.includes(d.status);
-  const level = d ? LEVEL_COLORS[d.level] || colors.inkFaint : colors.inkFaint;
+  const level = d ? levelColors()[d.level] || colors.inkFaint : colors.inkFaint;
   const levelBg = d && d.level !== "low" ? alpha(level, 0.15) : colors.blueSoft;
 
   let content = null;
@@ -195,7 +195,7 @@ export default function IncidentDetail({ incidentId, version, onClose, onChanged
                     disabled={!canAssign || busy}
                     onPress={() => run("/assign", { team_id: team.id }, "Изпратен екип: " + team.name)}
                     style={{ minWidth: 96 }}
-                    textStyle={{ fontSize: 14 }}
+                    textStyle={{ fontSize: fs(14) }}
                   />
                 </View>
               ))
@@ -247,7 +247,7 @@ export default function IncidentDetail({ incidentId, version, onClose, onChanged
           {d.events.map((e, i) => (
             <View key={i} style={styles.event}>
               <Text style={[text.number, styles.eventTime]}>{clock(e.created_at)}</Text>
-              <Text style={[styles.small, { flex: 1, color: colors.inkSoft, fontSize: 13 }]}>{e.text}</Text>
+              <Text style={[styles.small, { flex: 1, color: colors.inkSoft, fontSize: fs(13) }]}>{e.text}</Text>
             </View>
           ))}
         </Section>
@@ -269,7 +269,7 @@ export default function IncidentDetail({ incidentId, version, onClose, onChanged
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   head: { flexDirection: "row", alignItems: "center", gap: 14, paddingLeft: 12, borderLeftWidth: 3, marginBottom: 6 },
   score: { width: 80, paddingVertical: 9, borderRadius: 14, alignItems: "center" },
   scoreNumber: { fontSize: 36, lineHeight: 40 },
@@ -320,4 +320,4 @@ const styles = StyleSheet.create({
 
   viewer: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.94)", padding: 16 },
   viewerImage: { width: "100%", height: "100%" },
-});
+}));

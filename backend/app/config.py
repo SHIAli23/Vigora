@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     max_photo_mb: int = 5
     report_limit_count: int = 5
     report_limit_minutes: int = 10
+    # Password changes per user, so the current password cannot be guessed by trying.
+    password_limit_count: int = 5
+    password_limit_minutes: int = 15
     seed_demo_data: bool = True
     frontend_dir: Path = PROJECT_DIR / "frontend"
 

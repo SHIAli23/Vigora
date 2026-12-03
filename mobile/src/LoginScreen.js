@@ -1,11 +1,11 @@
 // Login and registration for citizens.
 
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import * as api from "./api";
-import { colors, fonts } from "./theme";
+import { colors, createStyles, fonts, fs } from "./theme";
 import { Button, Eyebrow, GiantWordmark, Radar, Rise, Wordmark, text } from "./ui";
 
 const DEMO = [
@@ -122,7 +122,7 @@ export default function LoginScreen({ onLogin }) {
               setError("");
             }}
             style={{ marginTop: 10 }}
-            textStyle={{ fontSize: 15 }}
+            textStyle={{ fontSize: fs(15) }}
           />
           </Rise>
 
@@ -188,7 +188,7 @@ export default function LoginScreen({ onLogin }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   page: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 16 },
   card: {
     padding: 24,
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: "rgba(16,12,10,0.94)",
+    backgroundColor: colors.toastBg,
     shadowColor: colors.orange,
     shadowOpacity: 0.25,
     shadowRadius: 40,
@@ -214,12 +214,12 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.lineStrong,
-    backgroundColor: "rgba(255,255,255,0.03)",
+    backgroundColor: colors.inputBg,
     color: colors.ink,
     fontFamily: fonts.regular,
     fontSize: 16,
   },
-  inputFocused: { borderColor: colors.orange, backgroundColor: "rgba(212,98,26,0.06)" },
+  inputFocused: { borderColor: colors.orange, backgroundColor: colors.orangeSoft },
   demo: { marginTop: 20, paddingTop: 18, borderTopWidth: 1, borderTopColor: colors.line },
   demoList: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
   // Demo accounts as small outlined chips.
@@ -234,4 +234,4 @@ const styles = StyleSheet.create({
   },
   chipText: { color: colors.ink, fontFamily: fonts.medium, fontSize: 14 },
   server: { flexDirection: "row", justifyContent: "center", marginTop: 18 },
-});
+}));

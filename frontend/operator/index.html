@@ -15,6 +15,17 @@
       document.documentElement.setAttribute("data-theme", theme);
       var bar = document.querySelector('meta[name="theme-color"]');
       if (bar) bar.setAttribute("content", bar.getAttribute("data-" + theme));
+      /* Larger text and less motion from the profile, also before the first paint. */
+      var text = null, motion = null;
+      try {
+        text = localStorage.getItem("vigora.textLarge");
+        motion = localStorage.getItem("vigora.lessMotion");
+      } catch (e) { /* storage blocked */ }
+      if (text === "on") document.documentElement.classList.add("text-large");
+      if (motion === "on" || (motion !== "off" && window.matchMedia &&
+          matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+        document.documentElement.classList.add("less-motion");
+      }
     })();
   </script>
   <title>Vigora — Оператор 112</title>
@@ -85,7 +96,7 @@
         </button>
         <span id="conn" class="conn offline">Свързване…</span>
         <button type="button" class="btn btn-quiet btn-small" id="reset-demo">Нулирай демото</button>
-        <button type="button" class="btn btn-quiet btn-small" id="logout">Изход</button>
+        <span class="profile-slot" data-profile-slot></span>
       </div>
     </header>
 
@@ -205,6 +216,7 @@
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="/shared/vigora.js"></script>
   <script src="/shared/chat.js"></script>
+  <script src="/shared/profile.js"></script>
   <script src="replay.js"></script>
   <script src="app.js"></script>
 </body>

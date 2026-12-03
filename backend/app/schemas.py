@@ -24,6 +24,19 @@ class UserOut(BaseModel):
     team_id: int | None
 
 
+class SettingsIn(BaseModel):
+    """A change to the user's settings; a field left out stays as it is."""
+
+    witness_questions: bool | None = None
+    language: Literal["bg", "en"] | None = None
+
+
+class PasswordIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=100)
+    # The length is checked in the endpoint, so the message is in Bulgarian.
+    new_password: str = Field(min_length=1, max_length=100)
+
+
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"

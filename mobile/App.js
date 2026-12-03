@@ -1,7 +1,7 @@
 // Vigora for citizens: the phone app. Runs in Expo Go against the same backend as the web apps.
 
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Onest_400Regular, Onest_500Medium, Onest_600SemiBold, Onest_700Bold, useFonts } from "@expo-google-fonts/onest";
@@ -12,7 +12,7 @@ import * as api from "./src/api";
 import HomeScreen from "./src/HomeScreen";
 import LoginScreen from "./src/LoginScreen";
 import OperatorScreen from "./src/OperatorScreen";
-import { colors } from "./src/theme";
+import { colors, createStyles, isLight, loadAppearance, onAppearance } from "./src/theme";
 import { Backdrop } from "./src/ui";
 
 export default function App() {
@@ -27,20 +27,25 @@ export default function App() {
   });
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState(null);
+  // Bumped when the theme or the text size changes in the profile: everything is drawn again
+  // with the new styles (nothing is remounted, so open screens and connections stay).
+  const [, setAppearance] = useState(0);
 
   useEffect(() => {
-    api.loadStored().then((stored) => {
+    // The saved theme and text size are read before the first screen is drawn.
+    Promise.all([api.loadStored(), loadAppearance()]).then(([stored]) => {
       setSession(stored);
       setReady(true);
     });
     // An expired login sends the citizen back to the login screen.
     api.setOnExpired(() => setSession(null));
+    return onAppearance(() => setAppearance((n) => n + 1));
   }, []);
 
   return (
     <SafeAreaProvider>
       <View style={styles.root}>
-        <StatusBar style="light" />
+        <StatusBar style={isLight() ? "dark" : "light"} />
         <Backdrop />
         {!fontsLoaded || !ready ? (
           <View style={styles.center}>
@@ -58,7 +63,7 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   root: { flex: 1, backgroundColor: colors.canvas },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-});
+}));

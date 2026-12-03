@@ -20,27 +20,43 @@ import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { alpha, colors, fonts, lighten } from "./theme";
+import { alpha, colors, createStyles, fonts, getPrefs, lighten, onAppearance } from "./theme";
 
 // ---------- Motion ----------
 
 // The easing of the web apps: cubic-bezier(.16,1,.3,1). Motion is short and never in the way.
 export const EASE = Easing.bezier(0.16, 1, 0.3, 1);
 
-// "Reduce motion" from the phone's settings. Read once at start and kept up to date, so a
-// screen knows it on its first draw.
+// Less motion: the choice in the profile, otherwise "reduce motion" from the phone's settings.
+// Kept up to date, so a screen knows it on its first draw.
+let deviceReduce = false;
 let reduceMotion = false;
 const reduceListeners = new Set();
+
+function updateReduce() {
+  const choice = getPrefs().lessMotion;
+  const value = choice === null || choice === undefined ? deviceReduce : choice;
+  if (value === reduceMotion) return;
+  reduceMotion = value;
+  reduceListeners.forEach((listener) => listener(value));
+}
+
 AccessibilityInfo.isReduceMotionEnabled()
   .then((value) => {
-    reduceMotion = value;
-    reduceListeners.forEach((listener) => listener(value));
+    deviceReduce = value;
+    updateReduce();
   })
   .catch(() => {});
 AccessibilityInfo.addEventListener("reduceMotionChanged", (value) => {
-  reduceMotion = value;
-  reduceListeners.forEach((listener) => listener(value));
+  deviceReduce = value;
+  updateReduce();
 });
+onAppearance(updateReduce);
+
+// Whether the phone itself asks for less motion (for the profile's switch).
+export function deviceReducesMotion() {
+  return deviceReduce;
+}
 
 export function useReducedMotion() {
   const [reduce, setReduce] = useState(reduceMotion);
@@ -171,8 +187,8 @@ export function Radar({ color = colors.orange, size = 160, active = true }) {
     <View pointerEvents="none" style={{ width: size, height }}>
       <View style={plane}>
         <View style={[styles.radarDisc, { borderRadius: size, backgroundColor: alpha(color, 0.1) }]} />
-        <View style={[styles.radarDisc, { margin: size * 0.18, borderRadius: size, borderColor: "rgba(255,255,255,0.07)" }]} />
-        <View style={[styles.radarDisc, { margin: size * 0.34, borderRadius: size, borderColor: "rgba(255,255,255,0.07)" }]} />
+        <View style={[styles.radarDisc, { margin: size * 0.18, borderRadius: size, borderColor: colors.radarRing }]} />
+        <View style={[styles.radarDisc, { margin: size * 0.34, borderRadius: size, borderColor: colors.radarRing }]} />
         {moving && (
           <Animated.View
             style={[
@@ -229,7 +245,8 @@ export function Radar({ color = colors.orange, size = 160, active = true }) {
 export function Button({ title, onPress, variant = "primary", disabled, busy, style, textStyle, icon }) {
   const press = useRef(new Animated.Value(0)).current;
   const to = (v) => Animated.timing(press, { toValue: v, duration: 120, easing: EASE, useNativeDriver: true }).start();
-  const palette = BUTTONS[variant] || BUTTONS.primary;
+  const all = buttons();
+  const palette = all[variant] || all.primary;
   return (
     <Pressable
       onPress={onPress}
@@ -255,7 +272,8 @@ export function Button({ title, onPress, variant = "primary", disabled, busy, st
   );
 }
 
-const orangeButton = {
+// A function, so the colors are read in the current theme.
+const orangeButton = () => ({
   box: {
     backgroundColor: colors.orange,
     shadowColor: colors.orange,
@@ -265,11 +283,11 @@ const orangeButton = {
     elevation: 4,
   },
   text: { color: colors.onOrange },
-};
+});
 
-const BUTTONS = {
-  primary: orangeButton,
-  success: orangeButton, // "yes": the same orange as the web apps
+const buttons = () => ({
+  primary: orangeButton(),
+  success: orangeButton(), // "yes": the same orange as the web apps
   danger: {
     box: { backgroundColor: colors.emergency },
     text: { color: colors.onEmergency },
@@ -282,7 +300,7 @@ const BUTTONS = {
     box: { backgroundColor: "transparent" },
     text: { color: colors.inkSoft },
   },
-};
+});
 
 // ---------- Cards ----------
 
@@ -496,7 +514,7 @@ export function Sheet({ visible, onClose, title, icon, children, scroll = true, 
 
 // ---------- Text styles used across screens ----------
 
-export const text = StyleSheet.create({
+export const text = createStyles(() => ({
   hint: { color: colors.inkFaint, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
   label: { color: colors.inkSoft, fontFamily: fonts.semibold, fontSize: 14, marginBottom: 8 },
   error: { color: colors.redText, fontFamily: fonts.medium, fontSize: 14, lineHeight: 20 },
@@ -506,9 +524,9 @@ export const text = StyleSheet.create({
   number: { fontFamily: fonts.number, fontVariant: ["tabular-nums"] },
   // A short note inside an eyebrow keeps normal case and spacing.
   eyebrowNote: { textTransform: "none", letterSpacing: 0, fontFamily: fonts.regular, color: colors.inkFaint },
-});
+}));
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   giantWrap: { position: "absolute", left: 0, right: 0, bottom: -20, alignItems: "center" },
   giant: {
     width: "100%",
@@ -520,7 +538,7 @@ const styles = StyleSheet.create({
     lineHeight: 190,
   },
 
-  radarDisc: { ...StyleSheet.absoluteFillObject, borderWidth: 1, borderColor: "rgba(255,255,255,0.09)" },
+  radarDisc: { ...StyleSheet.absoluteFillObject, borderWidth: 1, borderColor: colors.radarRing },
   radarShadow: { position: "absolute", width: 18, height: 6, borderRadius: 9, backgroundColor: "rgba(0,0,0,0.55)" },
   radarHalo: { position: "absolute", left: -9, top: -9, width: 36, height: 36, borderRadius: 18, backgroundColor: alpha(colors.emergency, 0.22) },
   radarCore: {
@@ -577,7 +595,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 16,
     borderWidth: 1,
-    backgroundColor: "rgba(22,17,14,0.97)",
+    backgroundColor: colors.toastBg,
     shadowColor: "#000",
     shadowOpacity: 0.6,
     shadowRadius: 18,
@@ -587,7 +605,7 @@ const styles = StyleSheet.create({
   toastDot: { width: 8, height: 8, borderRadius: 4 },
   toastText: { flex: 1, color: colors.ink, fontFamily: fonts.medium, fontSize: 15 },
 
-  sheetWrap: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.65)" },
+  sheetWrap: { flex: 1, justifyContent: "flex-end", backgroundColor: colors.backdrop },
   sheet: {
     maxHeight: "92%",
     paddingHorizontal: 18,
@@ -610,4 +628,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-});
+}));

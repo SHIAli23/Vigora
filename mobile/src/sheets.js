@@ -8,7 +8,7 @@ import * as ImagePicker from "expo-image-picker";
 
 import * as api from "./api";
 import { formatDistance } from "./format";
-import { colors, fonts } from "./theme";
+import { colors, createStyles, fonts, fs, isLight } from "./theme";
 import { Button, EASE, ICONS, LineIcon, Sheet, TypeIcon, text, useReducedMotion } from "./ui";
 
 export const SOFIA = { latitude: 42.6977, longitude: 23.3219 };
@@ -30,10 +30,17 @@ function region(point, zoomedIn) {
   return { ...point, latitudeDelta: delta, longitudeDelta: delta };
 }
 
+// The map in the current theme: dark style on Android, the system's style on iPhone.
+export function mapTheme() {
+  return {
+    userInterfaceStyle: isLight() ? "light" : "dark",
+    customMapStyle: Platform.OS === "android" && !isLight() ? DARK_MAP : undefined,
+  };
+}
+
 function mapProps() {
   return {
-    userInterfaceStyle: "dark",
-    customMapStyle: Platform.OS === "android" ? DARK_MAP : undefined,
+    ...mapTheme(),
     showsUserLocation: true,
     showsMyLocationButton: false,
     toolbarEnabled: false,
@@ -177,7 +184,7 @@ export function ReportSheet({ type, start, onClose, onSent }) {
           selectionColor={colors.orange}
           style={styles.textarea}
         />
-        <Text style={[text.hint, { alignSelf: "flex-end", fontSize: 12, marginTop: 4 }]}>{description.length}/500</Text>
+        <Text style={[text.hint, { alignSelf: "flex-end", fontSize: fs(12), marginTop: 4 }]}>{description.length}/500</Text>
       </View>
 
       <View style={styles.field}>
@@ -382,7 +389,7 @@ export function SentSheet({ message, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   field: { marginBottom: 18 },
   mapBox: { height: 210, borderRadius: 18, overflow: "hidden", borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface2 },
   pinWrap: { width: 34, height: 40, alignItems: "center" },
@@ -474,4 +481,4 @@ const styles = StyleSheet.create({
   },
   sentTitle: { fontSize: 32, lineHeight: 36, textAlign: "center", marginBottom: 8 },
   sentText: { color: colors.inkSoft, fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, textAlign: "center", marginBottom: 22 },
-});
+}));

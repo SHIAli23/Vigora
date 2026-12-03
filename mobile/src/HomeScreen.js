@@ -1,7 +1,7 @@
 // The citizen's home: send a report, help as a witness and follow the status of own reports.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Animated, Linking, Pressable, RefreshControl, ScrollView, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
@@ -10,8 +10,9 @@ import * as SecureStore from "expo-secure-store";
 
 import * as api from "./api";
 import { formatDistance, people, timeAgo, toDate } from "./format";
+import ProfileScreen, { ProfileButton } from "./ProfileScreen";
 import { LocationSheet, QuestionSheet, ReportSheet, SentSheet } from "./sheets";
-import { alpha, colors, fonts } from "./theme";
+import { alpha, colors, createStyles, fonts, fs } from "./theme";
 import { Button, EASE, Eyebrow, GlowCard, ICONS, LineIcon, Radar, Rise, StepLabel, Toast, TypeIcon, Wordmark, text, useReducedMotion, useSweep } from "./ui";
 
 const WITNESS_KEY = "vigora.citizen.witness";
@@ -201,6 +202,8 @@ export default function HomeScreen({ session, onLogout }) {
 
   // Witness mode and questions
   const [witnessOn, setWitnessOn] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const settings = useRef({ witness_questions: true, language: "bg" }); // from the profile
   const [question, setQuestion] = useState(null);
   const queue = useRef([]);
   const seen = useRef(new Set());
@@ -327,6 +330,27 @@ export default function HomeScreen({ session, onLogout }) {
     return () => clearInterval(timer);
   }, [witnessOn]);
 
+  // The settings came from the server or changed in the profile. Witness questions turned off:
+  // stop sharing the location too, so nothing is sent that would not be used.
+  function settingsChanged(value) {
+    settings.current = value;
+    if (!value.witness_questions && state.current.witnessOn) setWitness(false);
+  }
+
+  // The switch on the home screen. Turning it on while the questions are off in the profile
+  // means the citizen wants them again, so the setting follows.
+  async function switchWitness(on) {
+    setWitness(on);
+    if (on && settings.current.witness_questions === false) {
+      try {
+        settings.current = await api.request("/api/me/settings", { method: "PATCH", json: { witness_questions: true } });
+        showToast("Въпросите като свидетел са включени отново.");
+      } catch (e) {
+        showToast(e.message, "error");
+      }
+    }
+  }
+
   async function setWitness(on) {
     setWitnessOn(on);
     state.current.witnessOn = on;
@@ -348,6 +372,10 @@ export default function HomeScreen({ session, onLogout }) {
     loadMeta();
     loadReports();
     locate();
+    api
+      .request("/api/me/profile")
+      .then((profile) => settingsChanged(profile.settings))
+      .catch(() => {});
     SecureStore.getItemAsync(WITNESS_KEY)
       .then((value) => {
         if (value === "on") {
@@ -412,7 +440,7 @@ export default function HomeScreen({ session, onLogout }) {
   const firstName = (session.user.full_name || "").trim().split(/\s+/)[0];
   const radarColor = gpsState.state === "found" ? colors.orange : colors.amber;
   const chipTone =
-    gpsState.state === "found" ? [colors.orangeBright, colors.orangeSoft] : gpsState.state === "off" ? [colors.amber, colors.amberSoft] : [colors.inkSoft, "rgba(255,255,255,0.04)"];
+    gpsState.state === "found" ? [colors.orangeBright, colors.orangeSoft] : gpsState.state === "off" ? [colors.amber, colors.amberSoft] : [colors.inkSoft, colors.tint];
   const witnessPoint = currentLocation();
   const types = meta ? meta.types : [];
 
@@ -438,9 +466,7 @@ export default function HomeScreen({ session, onLogout }) {
         <View style={styles.headerRight}>
           <View style={[styles.connDot, { backgroundColor: online ? colors.teal : colors.inkFaint }]} />
           <Text style={styles.connText}>{online ? "На линия" : "Свързване…"}</Text>
-          <Pressable onPress={logout} style={styles.logout} hitSlop={6} accessibilityRole="button">
-            <Text style={styles.logoutText}>Изход</Text>
-          </Pressable>
+          <ProfileButton user={session.user} onPress={() => setProfileOpen(true)} />
         </View>
       </View>
 
@@ -473,7 +499,7 @@ export default function HomeScreen({ session, onLogout }) {
             </View>
           </View>
           <View style={styles.statusFoot}>
-            <View style={[styles.chip, { borderColor: alpha(chipTone[0] === colors.inkSoft ? "#ffffff" : chipTone[0], 0.35), backgroundColor: chipTone[1] }]}>
+            <View style={[styles.chip, { borderColor: chipTone[0] === colors.inkSoft ? colors.lineStrong : alpha(chipTone[0], 0.35), backgroundColor: chipTone[1] }]}>
               <Text style={[styles.chipText, { color: chipTone[0] }]}>{gpsState.chip}</Text>
             </View>
             <View style={[styles.chip, { borderColor: colors.orangeLine, backgroundColor: colors.orangeSoft }]}>
@@ -519,10 +545,10 @@ export default function HomeScreen({ session, onLogout }) {
             <Text style={styles.witnessTitle}>Помагам като свидетел</Text>
             <Switch
               value={witnessOn}
-              onValueChange={setWitness}
-              trackColor={{ false: colors.surface3, true: colors.orange }}
+              onValueChange={switchWitness}
+              trackColor={{ false: colors.well, true: colors.orange }}
               thumbColor="#ffffff"
-              ios_backgroundColor={colors.surface3}
+              ios_backgroundColor={colors.well}
               accessibilityLabel="Помагам като свидетел"
             />
           </View>
@@ -537,7 +563,7 @@ export default function HomeScreen({ session, onLogout }) {
                 {manual ? "избрано на картата" : gps ? "по GPS" : "още не е определено"}
               </Text>
             </Text>
-            <Button variant="ghost" title="Избери на картата" onPress={() => setPickingLocation(true)} textStyle={{ fontSize: 14 }} style={{ marginTop: 10 }} />
+            <Button variant="ghost" title="Избери на картата" onPress={() => setPickingLocation(true)} textStyle={{ fontSize: fs(14) }} style={{ marginTop: 10 }} />
           </View>
         </View>
 
@@ -583,6 +609,15 @@ export default function HomeScreen({ session, onLogout }) {
         }}
       />
       <SentSheet message={sentText} onClose={() => setSentText(null)} />
+      <ProfileScreen
+        visible={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        onLogout={() => {
+          setProfileOpen(false);
+          logout();
+        }}
+        onSettings={settingsChanged}
+      />
       <LocationSheet
         visible={pickingLocation}
         start={currentLocation()}
@@ -606,7 +641,7 @@ export default function HomeScreen({ session, onLogout }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   callBar: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, minHeight: 46, paddingHorizontal: 16, paddingVertical: 8 },
   callText: { color: colors.onEmergency, fontFamily: fonts.semibold, fontSize: 15, flexShrink: 1 },
   callPill: { paddingHorizontal: 12, paddingVertical: 1, borderRadius: 999, backgroundColor: colors.onEmergency },
@@ -620,13 +655,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
-    backgroundColor: "rgba(16,12,10,0.9)",
+    backgroundColor: colors.headerBg,
   },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 8 },
   connDot: { width: 8, height: 8, borderRadius: 4 },
   connText: { color: colors.inkSoft, fontFamily: fonts.medium, fontSize: 13 },
-  logout: { marginLeft: 4, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong },
-  logoutText: { color: colors.inkSoft, fontFamily: fonts.semibold, fontSize: 14 },
 
   main: { paddingHorizontal: 16, paddingTop: 30 },
   greeting: { fontSize: 42, lineHeight: 44, marginBottom: 30 },
@@ -735,4 +768,4 @@ const styles = StyleSheet.create({
   trackDotCurrent: { borderWidth: 2, borderColor: colors.orange, shadowColor: colors.orange, shadowOpacity: 0.6, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
   trackDotStopped: { borderColor: colors.red, backgroundColor: colors.red },
   reportMeta: { color: colors.inkFaint, fontFamily: fonts.regular, fontSize: 13, marginTop: 10 },
-});
+}));

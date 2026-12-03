@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from threading import Lock
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -20,6 +21,7 @@ from app.models import (
     ANSWERS,
     OPEN_STATUSES,
     Incident,
+    UserSettings,
     WitnessRequest,
 )
 from app.rules import (
@@ -73,6 +75,19 @@ class LocationStore:
         """Forget all locations."""
         with self._lock:
             self._locations.clear()
+
+
+def opted_out(db: Session, user_ids: list[int]) -> set[int]:
+    """The users among user_ids who turned witness questions off in their settings."""
+    if not user_ids:
+        return set()
+    return set(
+        db.scalars(
+            select(UserSettings.user_id).where(
+                UserSettings.user_id.in_(user_ids), UserSettings.witness_questions.is_(False)
+            )
+        )
+    )
 
 
 def find_witnesses(

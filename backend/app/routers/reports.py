@@ -29,7 +29,7 @@ from app.services.incidents import STATUS_LABELS, add_event, iso, submit_report
 from app.services.photo_analysis import analyze_photo
 from app.services.photos import known_hashes, record_photo_check, save_photo
 from app.services.ratelimit import RateLimiter
-from app.services.witnesses import create_requests, find_witnesses
+from app.services.witnesses import create_requests, find_witnesses, opted_out
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
@@ -79,7 +79,10 @@ async def send_report(
     chat = guide_chat.open_chat(db, report, guide_result, now)
     requests = []
     if is_new:
-        witnesses = find_witnesses(incident, manager.locations.fresh(now), {user.id})
+        locations = manager.locations.fresh(now)
+        # People who turned witness questions off in their profile are never asked.
+        exclude = {user.id} | opted_out(db, list(locations))
+        witnesses = find_witnesses(incident, locations, exclude)
         requests = create_requests(db, incident, witnesses, now)
         if requests:
             add_event(incident, _asked_text(len(requests)), now)
