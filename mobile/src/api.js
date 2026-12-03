@@ -49,7 +49,10 @@ export function getSession() {
 
 export async function loadStored() {
   try {
-    server = (await SecureStore.getItemAsync(SERVER_KEY)) || null;
+    // An address given when Expo was started (EXPO_PUBLIC_API_URL) wins over one typed on the
+    // login screen earlier, so the start command decides which server the app uses.
+    server = process.env.EXPO_PUBLIC_API_URL ? null : (await SecureStore.getItemAsync(SERVER_KEY)) || null;
+    if (process.env.EXPO_PUBLIC_API_URL) await SecureStore.deleteItemAsync(SERVER_KEY);
     const text = await SecureStore.getItemAsync(SESSION_KEY);
     session = text ? JSON.parse(text) : null;
   } catch (e) {

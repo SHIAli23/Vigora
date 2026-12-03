@@ -2,16 +2,17 @@
 // incidents and teams, the incident queue by urgency and the detail area.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Animated, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import MapView, { Marker } from "react-native-maps";
 import * as Haptics from "expo-haptics";
 
 import * as api from "./api";
 import IncidentDetail from "./IncidentDetail";
+import ProfileScreen, { ProfileButton } from "./ProfileScreen";
 import { people, timeAgo } from "./format";
-import { DARK_MAP, SOFIA } from "./sheets";
-import { alpha, colors, fonts } from "./theme";
+import { SOFIA, mapTheme } from "./sheets";
+import { alpha, colors, createStyles, fonts } from "./theme";
 import { Button, Eyebrow, ICONS, LineIcon, Rise, Toast, Wordmark, text, useReducedMotion } from "./ui";
 
 const STATS_EVERY_MS = 15000;
@@ -21,12 +22,13 @@ const TEAM_LETTERS = { medical: "М", fire: "П", police: "Р" };
 const LEVEL_WORDS = { critical: "критичен", high: "висок", medium: "среден", low: "нисък" };
 const LEVEL_ORDER = { low: 0, medium: 1, high: 2, critical: 3 };
 // The same levels as the web panel: red, orange, amber, grey.
-const LEVEL_COLORS = {
+// A function, so the colors are read in the current theme.
+const levelColors = () => ({
   critical: colors.red,
   high: colors.orange,
   medium: colors.amber,
   low: colors.inkFaint,
-};
+});
 
 // Orange as text on dark: the brighter one, so it stays readable.
 function levelText(color) {
@@ -149,7 +151,7 @@ function Ticket({ incident, selected, changedAt, onPress }) {
     Animated.timing(flash, { toValue: 0, duration: 1500, useNativeDriver: false }).start();
   }, [changedAt]);
 
-  const level = LEVEL_COLORS[incident.level] || colors.inkFaint;
+  const level = levelColors()[incident.level] || colors.inkFaint;
   const pills = [];
   if (incident.confirmed) {
     pills.push(<Pill key="c" tone="green" label={"Потвърден от " + people(incident.reports_count - 1 + incident.witness_yes)} />);
@@ -211,6 +213,7 @@ export default function OperatorScreen({ onLogout }) {
   const [online, setOnline] = useState(false);
   const [toast, setToast] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const socket = useRef(null);
   const mapRef = useRef(null);
   const statsRequest = useRef(0);
@@ -379,9 +382,7 @@ export default function OperatorScreen({ onLogout }) {
         <View style={styles.headerRight}>
           <View style={[styles.connDot, { backgroundColor: online ? colors.orange : colors.red }]} />
           <Text style={styles.connText}>{online ? "На линия" : "Няма връзка"}</Text>
-          <Pressable onPress={logout} style={styles.headerBtn} hitSlop={6} accessibilityRole="button">
-            <Text style={styles.headerBtnText}>Изход</Text>
-          </Pressable>
+          <ProfileButton user={api.getSession()?.user} onPress={() => setProfileOpen(true)} />
         </View>
       </View>
 
@@ -404,8 +405,7 @@ export default function OperatorScreen({ onLogout }) {
             ref={mapRef}
             style={StyleSheet.absoluteFill}
             initialRegion={{ ...SOFIA, latitudeDelta: 0.09, longitudeDelta: 0.09 }}
-            userInterfaceStyle="dark"
-            customMapStyle={Platform.OS === "android" ? DARK_MAP : undefined}
+            {...mapTheme()}
             toolbarEnabled={false}
           >
             {teams.map((team) => (
@@ -492,12 +492,21 @@ export default function OperatorScreen({ onLogout }) {
         }}
       />
 
+      <ProfileScreen
+        visible={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        onLogout={() => {
+          setProfileOpen(false);
+          logout();
+        }}
+      />
+
       <Toast toast={toast} />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createStyles(() => ({
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -513,8 +522,6 @@ const styles = StyleSheet.create({
   headerRight: { flexDirection: "row", alignItems: "center", gap: 7 },
   connDot: { width: 8, height: 8, borderRadius: 4 },
   connText: { color: colors.inkSoft, fontFamily: fonts.medium, fontSize: 12 },
-  headerBtn: { marginLeft: 4, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong },
-  headerBtnText: { color: colors.inkSoft, fontFamily: fonts.semibold, fontSize: 13 },
 
   stats: { flexDirection: "row", flexWrap: "wrap", gap: 6, padding: 12 },
   stat: {
@@ -618,4 +625,4 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   detailTitle: { fontSize: 26, lineHeight: 30, marginBottom: 6 },
-});
+}));

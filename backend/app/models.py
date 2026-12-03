@@ -49,6 +49,25 @@ class User(Base):
     team: Mapped["Team | None"] = relationship(back_populates="members")
 
 
+# Interface languages
+LANGUAGES = ("bg", "en")
+
+
+class UserSettings(Base):
+    """A user's own settings. A user without a row has the defaults.
+
+    A separate table, so the users table stays as it is in existing databases.
+    """
+
+    __tablename__ = "user_settings"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    # False: the citizen is never asked to confirm incidents nearby.
+    witness_questions: Mapped[bool] = mapped_column(Boolean, default=True)
+    language: Mapped[str] = mapped_column(String(5), default="bg")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
 class Team(Base):
     """A response team (ambulance, fire crew or police patrol) with its current position."""
 

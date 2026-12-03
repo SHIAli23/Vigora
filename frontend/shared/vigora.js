@@ -362,6 +362,103 @@
     return (meters / 1000).toFixed(1) + " км";
   }
 
+  // ---------- Push notifications (citizens: witness questions when the app is closed) ----------
+
+  var SW_URL = "/citizen/sw.js";
+
+  function pushSupported() {
+    return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  }
+
+  // The server's public key comes as base64url; the browser wants raw bytes.
+  function keyToBytes(base64url) {
+    var padded = (base64url + "===".slice((base64url.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+    var raw = atob(padded);
+    var bytes = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    return bytes;
+  }
+
+  // askPermission is true only right after a click by the person. Otherwise we only renew an
+  // existing permission and never show the browser prompt. Returns true when subscribed.
+  async function enablePush(askPermission) {
+    if (!pushSupported()) return false;
+    try {
+      var config = await request("/api/push/key");
+      if (!config.enabled) return false;
+
+      var permission = Notification.permission;
+      if (permission === "default" && askPermission) permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        if (askPermission && permission === "denied") {
+          toast("Известията са спрени в браузъра. Въпросите ще идват само докато приложението е отворено.");
+        }
+        return false;
+      }
+
+      var registration = await navigator.serviceWorker.register(SW_URL);
+      await navigator.serviceWorker.ready;
+      var subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: keyToBytes(config.public_key),
+        });
+      }
+      var data = subscription.toJSON();
+      await request("/api/push/subscribe", {
+        method: "POST",
+        json: { endpoint: data.endpoint, keys: data.keys },
+      });
+      return true;
+    } catch (e) {
+      // Notifications are an extra: witness questions still work while the app is open.
+      return false;
+    }
+  }
+
+  async function disablePush() {
+    if (!pushSupported()) return;
+    try {
+      var registration = await navigator.serviceWorker.getRegistration(SW_URL);
+      var subscription = registration && (await registration.pushManager.getSubscription());
+      if (!subscription) return;
+      await request("/api/push/subscribe", { method: "DELETE", json: { endpoint: subscription.endpoint } });
+      await subscription.unsubscribe();
+    } catch (e) {
+      /* nothing to undo */
+    }
+  }
+
+  // The current state, for the profile: { available, on, hint }.
+  async function pushState() {
+    if (!pushSupported()) return { available: false, on: false, hint: "Този браузър не поддържа известия." };
+    var config;
+    try {
+      config = await request("/api/push/key");
+    } catch (e) {
+      return { available: false, on: false, hint: "Не успяхме да проверим известията." };
+    }
+    if (!config.enabled) return { available: false, on: false, hint: "Известията не са включени на този сървър." };
+    if (Notification.permission === "denied") {
+      return { available: false, on: false, hint: "Спрени са в настройките на браузъра." };
+    }
+    var subscription = null;
+    try {
+      var registration = await navigator.serviceWorker.getRegistration(SW_URL);
+      subscription = registration && (await registration.pushManager.getSubscription());
+    } catch (e) {
+      subscription = null;
+    }
+    return {
+      available: true,
+      on: Boolean(subscription),
+      hint: subscription
+        ? "Включени: въпросите идват и при затворено приложение."
+        : "Изключени: въпросите идват само докато приложението е отворено.",
+    };
+  }
+
   // ---------- Theme ----------
   //
   // The theme is "light" or "dark" in <html data-theme>. A tiny script in each page's <head>
@@ -417,6 +514,24 @@
     setTheme(getTheme() === "light" ? "dark" : "light");
   }
 
+  // The choice as the profile shows it: "dark", "light" or "system" (like the device).
+  function getThemeChoice() {
+    return storedTheme() || "system";
+  }
+
+  function setThemeChoice(choice) {
+    if (choice === "light" || choice === "dark") {
+      setTheme(choice);
+      return;
+    }
+    try {
+      localStorage.removeItem(THEME_KEY);
+    } catch (e) {
+      /* storage blocked */
+    }
+    applyTheme(systemTheme());
+  }
+
   function onThemeChange(listener) {
     themeListeners.push(listener);
   }
@@ -436,6 +551,67 @@
   window.addEventListener("storage", function (event) {
     if (event.key === THEME_KEY) applyTheme(storedTheme() || systemTheme());
   });
+
+  // ---------- Larger text and less motion ----------
+  //
+  // Two classes on <html>, remembered in localStorage: "text-large" scales the root font size
+  // (all text sizes are in rem) and "less-motion" turns the app's animations off. Less motion
+  // follows the device's "reduce motion" setting until the person makes a choice.
+
+  var TEXT_KEY = "vigora.textLarge";
+  var MOTION_KEY = "vigora.lessMotion";
+  var deviceReducedMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+
+  function storedFlag(key) {
+    try {
+      var value = localStorage.getItem(key);
+      return value === "on" ? true : value === "off" ? false : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function storeFlag(key, on) {
+    try {
+      localStorage.setItem(key, on ? "on" : "off");
+    } catch (e) {
+      /* storage blocked: the setting still works until the page is closed */
+    }
+  }
+
+  function largeText() {
+    return storedFlag(TEXT_KEY) === true;
+  }
+
+  function lessMotion() {
+    var stored = storedFlag(MOTION_KEY);
+    if (stored !== null) return stored;
+    return Boolean(deviceReducedMotion && deviceReducedMotion.matches);
+  }
+
+  function applyDisplay() {
+    var root = document.documentElement;
+    root.classList.toggle("text-large", largeText());
+    root.classList.toggle("less-motion", lessMotion());
+  }
+
+  function setLargeText(on) {
+    storeFlag(TEXT_KEY, on);
+    applyDisplay();
+  }
+
+  function setLessMotion(on) {
+    storeFlag(MOTION_KEY, on);
+    applyDisplay();
+  }
+
+  if (deviceReducedMotion && deviceReducedMotion.addEventListener) {
+    deviceReducedMotion.addEventListener("change", applyDisplay);
+  }
+  window.addEventListener("storage", function (event) {
+    if (event.key === TEXT_KEY || event.key === MOTION_KEY) applyDisplay();
+  });
+  applyDisplay();
 
   // ---------- Reveal ----------
   //
@@ -464,7 +640,7 @@
     if (root.matches && root.matches(".rise:not(.is-in):not([data-rise])")) items.unshift(root);
     if (!items.length) return;
 
-    if ((reducedMotion && reducedMotion.matches) || !("IntersectionObserver" in window)) {
+    if ((reducedMotion && reducedMotion.matches) || lessMotion() || !("IntersectionObserver" in window)) {
       items.forEach(function (element) { element.classList.add("is-in"); });
       return;
     }
@@ -575,6 +751,13 @@
     setTheme: setTheme,
     toggleTheme: toggleTheme,
     onThemeChange: onThemeChange,
+    push: { supported: pushSupported, enable: enablePush, disable: disablePush, state: pushState },
+    getThemeChoice: getThemeChoice,
+    setThemeChoice: setThemeChoice,
+    largeText: largeText,
+    lessMotion: lessMotion,
+    setLargeText: setLargeText,
+    setLessMotion: setLessMotion,
     reveal: reveal,
   };
 

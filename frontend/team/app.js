@@ -34,6 +34,9 @@
 
   Vigora.setupLogin({ role: "team", onSuccess: start });
 
+  // The profile builds its button and its screen; its "Изход" button is #logout below.
+  VigoraProfile.setup();
+
   document.getElementById("logout").addEventListener("click", function () {
     stop();
     Vigora.logout();
@@ -231,6 +234,7 @@
   }
 
   function start() {
+    VigoraProfile.refresh();
     loginScreen.classList.add("hidden");
     appScreen.classList.remove("hidden");
     loadingBox.classList.remove("hidden");

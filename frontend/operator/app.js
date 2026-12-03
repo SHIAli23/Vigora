@@ -36,6 +36,9 @@
 
   Vigora.setupLogin({ role: "operator", onSuccess: startPanel });
 
+  // The profile builds its button and its panel; its "Изход" button is #logout below.
+  VigoraProfile.setup({ panel: true });
+
   document.getElementById("logout").addEventListener("click", function () {
     stopPanel();
     Vigora.logout();
@@ -1180,6 +1183,7 @@
   // ---------- Start and stop ----------
 
   function startPanel() {
+    VigoraProfile.refresh();
     loginScreen.classList.add("hidden");
     panel.classList.remove("hidden");
     setConnection(false);
