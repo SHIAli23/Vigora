@@ -1,8 +1,9 @@
-// Shared building blocks: background lights, the 3D radar, buttons, cards, icons,
-// step labels, the toast and the bottom sheet.
+// Shared building blocks in the design of the web apps: the page glows, the radar, pill buttons,
+// thin-line cards, eyebrow labels, the rise-in, icons, the toast and the bottom sheet.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Animated,
   Easing,
@@ -20,6 +21,60 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { alpha, colors, fonts, lighten } from "./theme";
+
+// ---------- Motion ----------
+
+// The easing of the web apps: cubic-bezier(.16,1,.3,1). Motion is short and never in the way.
+export const EASE = Easing.bezier(0.16, 1, 0.3, 1);
+
+// "Reduce motion" from the phone's settings. Read once at start and kept up to date, so a
+// screen knows it on its first draw.
+let reduceMotion = false;
+const reduceListeners = new Set();
+AccessibilityInfo.isReduceMotionEnabled()
+  .then((value) => {
+    reduceMotion = value;
+    reduceListeners.forEach((listener) => listener(value));
+  })
+  .catch(() => {});
+AccessibilityInfo.addEventListener("reduceMotionChanged", (value) => {
+  reduceMotion = value;
+  reduceListeners.forEach((listener) => listener(value));
+});
+
+export function useReducedMotion() {
+  const [reduce, setReduce] = useState(reduceMotion);
+  useEffect(() => {
+    reduceListeners.add(setReduce);
+    return () => reduceListeners.delete(setReduce);
+  }, []);
+  return reduce;
+}
+
+// Content that rises in softly once: opacity and 16 px, 0.5 s, with a small stagger by index.
+export function Rise({ index = 0, delay = 0, style, children }) {
+  const shown = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduceMotion) {
+      shown.setValue(1);
+      return;
+    }
+    Animated.timing(shown, {
+      toValue: 1,
+      duration: 500,
+      delay: delay + Math.min(index, 8) * 60,
+      easing: EASE,
+      useNativeDriver: true,
+    }).start();
+  }, []);
+  return (
+    <Animated.View
+      style={[style, { opacity: shown, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
 
 // ---------- Background lights ----------
 
@@ -46,34 +101,24 @@ function Glow({ color, size, style, strength = 0.16 }) {
   );
 }
 
-// Orange, teal and violet lights behind the screen. They drift slowly.
+// Soft orange light in the corners of the page: a stronger one top right, a weaker one bottom
+// left. It stands still, so scrolling stays smooth.
 export function Backdrop() {
-  const drift = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(drift, { toValue: 1, duration: 11000, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(drift, { toValue: 0, duration: 11000, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [drift]);
-  const move = (x, y) => ({
-    transform: [
-      { translateX: drift.interpolate({ inputRange: [0, 1], outputRange: [0, x] }) },
-      { translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, y] }) },
-    ],
-  });
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Animated.View style={[StyleSheet.absoluteFill, move(-30, 20)]}>
-        <Glow color={colors.orange} size={420} style={{ top: -180, right: -170 }} />
-      </Animated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, move(25, -15)]}>
-        <Glow color={colors.teal} size={360} style={{ top: 260, left: -190 }} strength={0.1} />
-        <Glow color={colors.violet} size={380} style={{ bottom: -120, right: -160 }} strength={0.1} />
-      </Animated.View>
+      <Glow color={colors.orange} size={440} style={{ top: -200, right: -180 }} strength={0.2} />
+      <Glow color={colors.orange} size={380} style={{ bottom: -190, left: -190 }} strength={0.09} />
+    </View>
+  );
+}
+
+// A huge faint "VIGORA" behind a screen, like on the start page. Decorative only.
+export function GiantWordmark({ style }) {
+  return (
+    <View pointerEvents="none" style={[styles.giantWrap, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Text style={styles.giant} numberOfLines={1} adjustsFontSizeToFit>
+        VIGORA
+      </Text>
     </View>
   );
 }
@@ -81,12 +126,14 @@ export function Backdrop() {
 // ---------- Radar: rings spreading from a red dot, on a tilted plane ----------
 
 export function Radar({ color = colors.orange, size = 160, active = true }) {
+  const reduce = useReducedMotion();
+  const moving = active && !reduce;
   const rings = [useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current];
   const sweep = useRef(new Animated.Value(0)).current;
   const bob = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (!active) return undefined;
+    if (!moving) return undefined;
     const ringLoops = rings.map((ring, i) =>
       Animated.loop(
         Animated.sequence([
@@ -108,7 +155,7 @@ export function Radar({ color = colors.orange, size = 160, active = true }) {
     );
     [...ringLoops, sweepLoop, bobLoop].forEach((l) => l.start());
     return () => [...ringLoops, sweepLoop, bobLoop].forEach((l) => l.stop());
-  }, [active]);
+  }, [moving]);
 
   const height = size * 0.58;
   const plane = {
@@ -126,7 +173,7 @@ export function Radar({ color = colors.orange, size = 160, active = true }) {
         <View style={[styles.radarDisc, { borderRadius: size, backgroundColor: alpha(color, 0.1) }]} />
         <View style={[styles.radarDisc, { margin: size * 0.18, borderRadius: size, borderColor: "rgba(255,255,255,0.07)" }]} />
         <View style={[styles.radarDisc, { margin: size * 0.34, borderRadius: size, borderColor: "rgba(255,255,255,0.07)" }]} />
-        {active && (
+        {moving && (
           <Animated.View
             style={[
               StyleSheet.absoluteFill,
@@ -141,7 +188,7 @@ export function Radar({ color = colors.orange, size = 160, active = true }) {
             />
           </Animated.View>
         )}
-        {active &&
+        {moving &&
           rings.map((ring, i) => (
             <Animated.View
               key={i}
@@ -169,7 +216,7 @@ export function Radar({ color = colors.orange, size = 160, active = true }) {
         }}
       >
         <View style={styles.radarHalo} />
-        <LinearGradient colors={["#ff9a90", colors.red, "#9e1a12"]} start={{ x: 0.3, y: 0.2 }} end={{ x: 0.8, y: 1 }} style={styles.radarCore} />
+        <LinearGradient colors={["#e8805f", colors.emergency, "#6e2209"]} start={{ x: 0.3, y: 0.2 }} end={{ x: 0.8, y: 1 }} style={styles.radarCore} />
       </Animated.View>
     </View>
   );
@@ -177,11 +224,12 @@ export function Radar({ color = colors.orange, size = 160, active = true }) {
 
 // ---------- Buttons ----------
 
-// A pill button that sinks a little when pressed.
+// A pill button: primary orange with near-black text, secondary outlined. It sinks a little
+// when pressed.
 export function Button({ title, onPress, variant = "primary", disabled, busy, style, textStyle, icon }) {
   const press = useRef(new Animated.Value(0)).current;
-  const to = (v) => Animated.spring(press, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 6 }).start();
-  const palette = BUTTONS[variant];
+  const to = (v) => Animated.timing(press, { toValue: v, duration: 120, easing: EASE, useNativeDriver: true }).start();
+  const palette = BUTTONS[variant] || BUTTONS.primary;
   return (
     <Pressable
       onPress={onPress}
@@ -189,6 +237,7 @@ export function Button({ title, onPress, variant = "primary", disabled, busy, st
       onPressIn={() => to(1)}
       onPressOut={() => to(0)}
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
       style={style}
     >
       <Animated.View
@@ -196,12 +245,9 @@ export function Button({ title, onPress, variant = "primary", disabled, busy, st
           styles.button,
           palette.box,
           (disabled || busy) && { opacity: 0.55 },
-          { transform: [{ translateY: press.interpolate({ inputRange: [0, 1], outputRange: [0, 2] }) }, { scale: press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) }] },
+          { transform: [{ translateY: press.interpolate({ inputRange: [0, 1], outputRange: [0, 1] }) }, { scale: press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.98] }) }] },
         ]}
       >
-        {palette.gradient && (
-          <LinearGradient colors={palette.gradient} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 999 }]} />
-        )}
         {busy ? <ActivityIndicator color={palette.text.color} /> : icon}
         <Text style={[styles.buttonText, palette.text, textStyle]}>{title}</Text>
       </Animated.View>
@@ -209,24 +255,27 @@ export function Button({ title, onPress, variant = "primary", disabled, busy, st
   );
 }
 
+const orangeButton = {
+  box: {
+    backgroundColor: colors.orange,
+    shadowColor: colors.orange,
+    shadowOpacity: 0.4,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 4,
+  },
+  text: { color: colors.onOrange },
+};
+
 const BUTTONS = {
-  primary: {
-    gradient: [colors.orangeBright, colors.orange, colors.orangeDeep],
-    box: { shadowColor: colors.orange, shadowOpacity: 0.5, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
-    text: { color: "#1a0a00" },
-  },
+  primary: orangeButton,
+  success: orangeButton, // "yes": the same orange as the web apps
   danger: {
-    gradient: ["#ff6a5e", colors.red, "#c4281c"],
-    box: { shadowColor: colors.red, shadowOpacity: 0.5, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
-    text: { color: "#fff" },
-  },
-  success: {
-    gradient: ["#6fe3a2", colors.green, "#25a85c"],
-    box: { shadowColor: colors.green, shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
-    text: { color: "#03140a" },
+    box: { backgroundColor: colors.emergency },
+    text: { color: colors.onEmergency },
   },
   ghost: {
-    box: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: "rgba(255,255,255,0.04)" },
+    box: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: "transparent" },
     text: { color: colors.ink },
   },
   quiet: {
@@ -237,32 +286,69 @@ const BUTTONS = {
 
 // ---------- Cards ----------
 
-// A dark card with an orange-to-teal gradient border.
-export function GlowCard({ children, style, contentStyle, borderColors }) {
+// A card with a thin border and soft orange light in one corner. active: an orange border.
+export function GlowCard({ children, style, contentStyle, active }) {
   return (
-    <LinearGradient
-      colors={borderColors || [alpha(colors.orange, 0.75), "rgba(255,255,255,0.08)", alpha(colors.teal, 0.75)]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={[styles.glowCard, style]}
-    >
-      <LinearGradient colors={["#18181b", "#0e0e10"]} start={{ x: 0, y: 0 }} end={{ x: 0.3, y: 1 }} style={[styles.glowCardInner, contentStyle]}>
-        {children}
-      </LinearGradient>
-    </LinearGradient>
+    <View style={[styles.card, active && { borderColor: colors.orangeLineStrong }, style]}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[alpha(colors.orange, 0.16), alpha(colors.orange, 0)]}
+        start={{ x: 1, y: 0 }}
+        end={{ x: 0.45, y: 0.7 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={[styles.cardInner, contentStyle]}>{children}</View>
+    </View>
   );
 }
 
-// ---------- Step labels ----------
+// A soft orange band that sweeps across a card once. Call run() when the card is pressed.
+export function useSweep() {
+  const x = useRef(new Animated.Value(0)).current;
+  const [width, setWidth] = useState(0);
+  function run() {
+    if (reduceMotion || !width) return;
+    x.setValue(0);
+    Animated.timing(x, { toValue: 1, duration: 700, easing: EASE, useNativeDriver: true }).start();
+  }
+  const band = (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        { transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [-width, width] }) }] },
+      ]}
+    >
+      <LinearGradient
+        colors={["transparent", alpha(colors.orange, 0.2), "transparent"]}
+        start={{ x: 0, y: 0.3 }}
+        end={{ x: 1, y: 0.7 }}
+        style={StyleSheet.absoluteFill}
+      />
+    </Animated.View>
+  );
+  return { band, run, onLayout: (e) => setWidth(e.nativeEvent.layout.width) };
+}
 
+// ---------- Eyebrows and steps ----------
+
+// A small label above a section: an orange dot, then the label in capitals.
+export function Eyebrow({ children, style, textStyle }) {
+  return (
+    <View style={[styles.eyebrow, style]}>
+      <View style={styles.eyebrowDot} />
+      <Text style={[styles.eyebrowText, textStyle]}>{children}</Text>
+    </View>
+  );
+}
+
+// An eyebrow with a step number in orange: "• 01 ПОДАЙТЕ СИГНАЛ".
 export function StepLabel({ number, children, style }) {
   return (
-    <View style={[styles.step, style]}>
-      <View style={styles.stepNum}>
-        <Text style={styles.stepNumText}>{number}</Text>
-      </View>
-      <Text style={styles.stepText}>{children.toUpperCase()}</Text>
-      <LinearGradient colors={[colors.lineStrong, "transparent"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.stepLine} />
+    <View style={[styles.eyebrow, { marginBottom: 12 }, style]}>
+      <View style={styles.eyebrowDot} />
+      <Text style={styles.stepNum}>{number}</Text>
+      <Text style={styles.eyebrowText}>{children}</Text>
     </View>
   );
 }
@@ -331,17 +417,11 @@ export function TypeIcon({ type, size = 46 }) {
         borderRadius: size * 0.28,
         borderWidth: 1,
         borderColor: alpha(color, 0.45),
-        overflow: "hidden",
+        backgroundColor: alpha(color, 0.16),
         alignItems: "center",
         justifyContent: "center",
-        shadowColor: color,
-        shadowOpacity: 0.55,
-        shadowRadius: 10,
-        shadowOffset: { width: 0, height: 6 },
       }}
     >
-      <LinearGradient colors={[alpha(color, 0.36), alpha(color, 0.08)]} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={StyleSheet.absoluteFill} />
-      <View style={styles.iconShine} />
       <LineIcon paths={TYPE_PATHS[type?.key] || []} circles={TYPE_CIRCLES[type?.key] || []} color={lighten(color, 0.55)} size={size * 0.48} />
     </View>
   );
@@ -355,22 +435,23 @@ export function Toast({ toast, top }) {
   const insets = useSafeAreaInsets();
   useEffect(() => {
     if (!toast) return undefined;
-    shown.setValue(0);
-    Animated.spring(shown, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 8 }).start();
+    shown.setValue(reduceMotion ? 1 : 0);
+    if (!reduceMotion) Animated.timing(shown, { toValue: 1, duration: 350, easing: EASE, useNativeDriver: true }).start();
     const timer = setTimeout(() => {
-      Animated.timing(shown, { toValue: 0, duration: 250, useNativeDriver: true }).start();
+      Animated.timing(shown, { toValue: 0, duration: reduceMotion ? 0 : 250, useNativeDriver: true }).start();
     }, toast.duration || 3500);
     return () => clearTimeout(timer);
   }, [toast]);
   if (!toast) return null;
-  const tone = toast.tone === "error" ? colors.red : toast.tone === "success" ? colors.teal : colors.orange;
+  const tone = toast.tone === "error" ? colors.red : colors.orange;
   return (
     <Animated.View
       pointerEvents="none"
+      accessibilityLiveRegion="polite"
       style={[
         styles.toast,
         { top: top ?? insets.top + 56, borderColor: alpha(tone, 0.5) },
-        { opacity: shown, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [-20, 0] }) }] },
+        { opacity: shown, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }] },
       ]}
     >
       <View style={[styles.toastDot, { backgroundColor: tone }]} />
@@ -381,12 +462,13 @@ export function Toast({ toast, top }) {
 
 // ---------- Bottom sheet ----------
 
-// overlay: shown above the content without scrolling with it, e.g. a toast.
+// A panel that slides up. overlay: shown above the content without scrolling with it, e.g. a toast.
 export function Sheet({ visible, onClose, title, icon, children, scroll = true, overlay }) {
   const insets = useSafeAreaInsets();
+  const reduce = useReducedMotion();
   const Body = scroll ? ScrollView : View;
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType={reduce ? "none" : "slide"} onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.sheetWrap}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Затвори" />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 18 }]}>
@@ -394,10 +476,10 @@ export function Sheet({ visible, onClose, title, icon, children, scroll = true, 
           {(title || icon) && (
             <View style={styles.sheetHead}>
               {icon}
-              <Text style={styles.sheetTitle} numberOfLines={2}>
+              <Text style={styles.sheetTitle} numberOfLines={2} accessibilityRole="header">
                 {title}
               </Text>
-              <Pressable onPress={onClose} style={styles.sheetClose} accessibilityLabel="Затвори" hitSlop={8}>
+              <Pressable onPress={onClose} style={styles.sheetClose} accessibilityLabel="Затвори" accessibilityRole="button" hitSlop={8}>
                 <LineIcon {...ICONS.close} size={20} strokeWidth={2.2} color={colors.inkSoft} />
               </Pressable>
             </View>
@@ -412,23 +494,40 @@ export function Sheet({ visible, onClose, title, icon, children, scroll = true, 
   );
 }
 
-// ---------- Small text styles used across screens ----------
+// ---------- Text styles used across screens ----------
 
 export const text = StyleSheet.create({
   hint: { color: colors.inkFaint, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
   label: { color: colors.inkSoft, fontFamily: fonts.semibold, fontSize: 14, marginBottom: 8 },
-  error: { color: "#ff8178", fontFamily: fonts.medium, fontSize: 14, lineHeight: 20 },
+  error: { color: colors.redText, fontFamily: fonts.medium, fontSize: 14, lineHeight: 20 },
+  // Big headings and screen titles: Oswald in capitals.
+  title: { color: colors.ink, fontFamily: fonts.title, textTransform: "uppercase", letterSpacing: 0 },
+  // Big numbers: urgency, counters.
+  number: { fontFamily: fonts.number, fontVariant: ["tabular-nums"] },
+  // A short note inside an eyebrow keeps normal case and spacing.
+  eyebrowNote: { textTransform: "none", letterSpacing: 0, fontFamily: fonts.regular, color: colors.inkFaint },
 });
 
 const styles = StyleSheet.create({
+  giantWrap: { position: "absolute", left: 0, right: 0, bottom: -20, alignItems: "center" },
+  giant: {
+    width: "100%",
+    textAlign: "center",
+    color: colors.orange,
+    opacity: 0.08,
+    fontFamily: fonts.title,
+    fontSize: 180,
+    lineHeight: 190,
+  },
+
   radarDisc: { ...StyleSheet.absoluteFillObject, borderWidth: 1, borderColor: "rgba(255,255,255,0.09)" },
   radarShadow: { position: "absolute", width: 18, height: 6, borderRadius: 9, backgroundColor: "rgba(0,0,0,0.55)" },
-  radarHalo: { position: "absolute", left: -9, top: -9, width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(240,68,56,0.22)" },
+  radarHalo: { position: "absolute", left: -9, top: -9, width: 36, height: 36, borderRadius: 18, backgroundColor: alpha(colors.emergency, 0.22) },
   radarCore: {
     width: 18,
     height: 18,
     borderRadius: 9,
-    shadowColor: colors.red,
+    shadowColor: colors.emergency,
     shadowOpacity: 0.9,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 0 },
@@ -445,34 +544,26 @@ const styles = StyleSheet.create({
   },
   buttonText: { fontFamily: fonts.bold, fontSize: 16 },
 
-  glowCard: {
-    borderRadius: 22,
-    padding: 1,
-    shadowColor: "#000",
-    shadowOpacity: 0.8,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 18 },
-    elevation: 10,
-  },
-  glowCardInner: { borderRadius: 21, padding: 18, overflow: "hidden" },
-
-  step: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 },
-  stepNum: {
-    minWidth: 32,
-    height: 22,
-    paddingHorizontal: 7,
-    borderRadius: 999,
+  card: {
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255,107,26,0.35)",
-    backgroundColor: colors.orangeSoft,
-    alignItems: "center",
-    justifyContent: "center",
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
   },
-  stepNumText: { fontFamily: fonts.display, fontSize: 10, color: colors.orangeBright },
-  stepText: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1.4, color: colors.inkSoft },
-  stepLine: { flex: 1, height: 1 },
+  cardInner: { padding: 18 },
 
-  iconShine: { position: "absolute", top: 0, left: 6, right: 6, height: 1, backgroundColor: "rgba(255,255,255,0.3)" },
+  eyebrow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 },
+  eyebrowDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.orange },
+  eyebrowText: {
+    flexShrink: 1,
+    color: colors.inkFaint,
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    letterSpacing: 2.8, // .22em
+    textTransform: "uppercase",
+  },
+  stepNum: { color: colors.orangeBright, fontFamily: fonts.number, fontSize: 15, letterSpacing: 0.5 },
 
   toast: {
     position: "absolute",
@@ -486,12 +577,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 16,
     borderWidth: 1,
-    backgroundColor: "rgba(24,24,27,0.97)",
+    backgroundColor: "rgba(22,17,14,0.97)",
     shadowColor: "#000",
-    shadowOpacity: 0.7,
-    shadowRadius: 20,
+    shadowOpacity: 0.6,
+    shadowRadius: 18,
     shadowOffset: { width: 0, height: 10 },
-    elevation: 12,
+    elevation: 10,
   },
   toastDot: { width: 8, height: 8, borderRadius: 4 },
   toastText: { flex: 1, color: colors.ink, fontFamily: fonts.medium, fontSize: 15 },
@@ -500,23 +591,22 @@ const styles = StyleSheet.create({
   sheet: {
     maxHeight: "92%",
     paddingHorizontal: 18,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     borderWidth: 1,
     borderBottomWidth: 0,
     borderColor: colors.lineStrong,
     backgroundColor: colors.surface,
   },
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.lineStrong, marginTop: 10, marginBottom: 12 },
-  sheetHead: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 },
-  sheetTitle: { flex: 1, color: colors.ink, fontFamily: fonts.bold, fontSize: 20, letterSpacing: -0.3 },
+  sheetHead: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 16 },
+  sheetTitle: { flex: 1, color: colors.ink, fontFamily: fonts.title, fontSize: 26, lineHeight: 30, textTransform: "uppercase" },
   sheetClose: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: "rgba(255,255,255,0.05)",
     alignItems: "center",
     justifyContent: "center",
   },

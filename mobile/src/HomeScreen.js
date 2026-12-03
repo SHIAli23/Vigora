@@ -1,7 +1,7 @@
 // The citizen's home: send a report, help as a witness and follow the status of own reports.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Easing, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Animated, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
@@ -12,127 +12,80 @@ import * as api from "./api";
 import { formatDistance, people, timeAgo, toDate } from "./format";
 import { LocationSheet, QuestionSheet, ReportSheet, SentSheet } from "./sheets";
 import { alpha, colors, fonts } from "./theme";
-import { Button, GlowCard, ICONS, LineIcon, Radar, StepLabel, Toast, TypeIcon, Wordmark, text } from "./ui";
+import { Button, EASE, Eyebrow, GlowCard, ICONS, LineIcon, Radar, Rise, StepLabel, Toast, TypeIcon, Wordmark, text, useReducedMotion, useSweep } from "./ui";
 
 const WITNESS_KEY = "vigora.citizen.witness";
 const SHARE_EVERY_MS = 60000;
 
-// ---------- Type tile: a physical key that sinks when pressed ----------
+// ---------- Type tile: a glow card ----------
 
+// A thin border that turns orange while pressed, with a soft orange sweep. The tiles rise in
+// one by one.
 function TypeTile({ type, index, onPress }) {
-  const press = useRef(new Animated.Value(0)).current;
-  const enter = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(enter, {
-      toValue: 1,
-      duration: 520,
-      delay: 60 * index,
-      easing: Easing.out(Easing.back(1.2)),
-      useNativeDriver: true,
-    }).start();
-  }, []);
-
-  const to = (v) => Animated.spring(press, { toValue: v, useNativeDriver: true, speed: 50, bounciness: 8 }).start();
-
+  const sweep = useSweep();
   return (
-    <Animated.View
-      style={[
-        styles.tileWrap,
-        {
-          opacity: enter,
-          transform: [
-            { perspective: 800 },
-            { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) },
-            { rotateX: enter.interpolate({ inputRange: [0, 1], outputRange: ["-24deg", "0deg"] }) },
-          ],
-        },
-      ]}
-    >
-      {/* The thick edge of the key, under the face. */}
-      <View style={[styles.tileEdge, { borderColor: alpha(type.color, 0.25) }]} />
+    <Rise index={index} style={styles.tileWrap}>
       <Pressable
         onPress={onPress}
         onPressIn={() => {
-          to(1);
+          sweep.run();
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         }}
-        onPressOut={() => to(0)}
         accessibilityRole="button"
-        accessibilityLabel={type.label}
+        accessibilityLabel={type.label + (type.life_threatening ? ", спешно" : "")}
       >
-        <Animated.View
-          style={[
-            styles.tile,
-            {
-              borderColor: alpha(type.color, 0.22),
-              transform: [
-                { perspective: 600 },
-                { translateY: press.interpolate({ inputRange: [0, 1], outputRange: [0, 6] }) },
-                { rotateX: press.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "8deg"] }) },
-              ],
-            },
-          ]}
-        >
-          <LinearGradient colors={["#1d1d21", "#111113"]} style={StyleSheet.absoluteFill} />
-          <LinearGradient
-            colors={[alpha(type.color, 0.2), alpha(type.color, 0)]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0.7, y: 0.7 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={styles.tileShine} />
-          <View style={styles.tileTop}>
-            <TypeIcon type={type} />
-            {type.life_threatening && (
-              <View style={styles.urgent}>
-                <View style={styles.urgentDot} />
-                <Text style={styles.urgentText}>спешно</Text>
-              </View>
-            )}
+        {({ pressed }) => (
+          <View onLayout={sweep.onLayout} style={[styles.tile, pressed && styles.tilePressed]}>
+            {sweep.band}
+            <View style={styles.tileTop}>
+              <TypeIcon type={type} />
+              {type.life_threatening && (
+                <View style={styles.urgent}>
+                  <View style={styles.urgentDot} />
+                  <Text style={styles.urgentText}>спешно</Text>
+                </View>
+              )}
+            </View>
+            <Text style={styles.tileLabel}>{type.label}</Text>
           </View>
-          <Text style={styles.tileLabel}>{type.label}</Text>
-        </Animated.View>
+        )}
       </Pressable>
-    </Animated.View>
+    </Rise>
   );
 }
 
 // ---------- Report card with a progress track ----------
 
+// Sent, assigned, accepted, on the way, resolved: five steps on a thin line. Finished steps
+// are orange with a check, the current one is an orange ring.
 const TRACK = ["new", "assigned", "accepted", "on_scene", "resolved"];
+const DOT = 18;
 
 function Track({ status }) {
-  const glow = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(glow, { toValue: 1, duration: 800, useNativeDriver: true }),
-        Animated.timing(glow, { toValue: 0, duration: 800, useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, []);
-
   const stopped = status === "false_report";
-  const reached = stopped ? 0 : TRACK.indexOf(status);
+  const resolved = status === "resolved";
+  const reached = stopped ? 0 : Math.max(0, TRACK.indexOf(status));
+  const progress = reached / (TRACK.length - 1);
   return (
-    <View style={styles.track}>
+    <View style={styles.track} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={styles.trackLineWrap}>
+        <View style={styles.trackLine} />
+        <View style={[styles.trackLine, styles.trackLineDone, { width: progress * 100 + "%" }]} />
+      </View>
       {TRACK.map((key, i) => {
-        const resolved = status === "resolved";
-        const done = i < reached || (resolved && i === reached);
+        const done = !stopped && (i < reached || (resolved && i === reached));
         const current = !stopped && !resolved && i === reached;
-        let color = "rgba(255,255,255,0.08)";
-        if (done) color = resolved && i === TRACK.length - 1 ? colors.green : colors.orange;
-        if (stopped && i === 0) color = colors.red;
         return (
-          <View key={key} style={[styles.trackStep, { backgroundColor: color }]}>
-            {current && (
-              <Animated.View
-                style={[StyleSheet.absoluteFill, { borderRadius: 2, backgroundColor: "#ffd0b0", opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }]}
-              />
-            )}
+          <View
+            key={key}
+            style={[
+              styles.trackDot,
+              done && styles.trackDotDone,
+              current && styles.trackDotCurrent,
+              stopped && i === 0 && styles.trackDotStopped,
+            ]}
+          >
+            {done && <LineIcon {...ICONS.check} size={12} strokeWidth={3} color={colors.onOrange} />}
           </View>
         );
       })}
@@ -141,18 +94,44 @@ function Track({ status }) {
 }
 
 function pillColors(status) {
-  if (status === "resolved") return [colors.green, colors.greenSoft];
-  if (status === "false_report") return [colors.red, colors.redSoft];
-  return [colors.blue, colors.blueSoft];
+  if (status === "resolved") return [colors.orangeBright, colors.orangeSoft];
+  if (status === "false_report") return [colors.redText, colors.redSoft];
+  return [colors.blueText, colors.blueSoft];
 }
 
-function ReportCard({ report, type, highlight }) {
-  const flash = useRef(new Animated.Value(highlight ? 1 : 0)).current;
+// initial: part of the first list, so it rises in with the others. A report that comes later
+// drops in with a short orange glow; a card whose status just changed slides in and glows.
+function ReportCard({ report, type, highlight, initial, index }) {
+  const reduce = useReducedMotion();
+  const enter = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  const slide = useRef(new Animated.Value(1)).current;
+  const glow = useRef(new Animated.Value(0)).current;
+
+  function flash() {
+    if (reduce) return;
+    glow.setValue(1);
+    Animated.timing(glow, { toValue: 0, duration: 1500, useNativeDriver: false }).start();
+  }
+
   useEffect(() => {
-    if (highlight) {
-      flash.setValue(1);
-      Animated.timing(flash, { toValue: 0, duration: 1600, useNativeDriver: false }).start();
+    if (reduce) return;
+    Animated.timing(enter, {
+      toValue: 1,
+      duration: 500,
+      delay: initial ? Math.min(index, 8) * 60 : 0,
+      easing: EASE,
+      useNativeDriver: true,
+    }).start();
+    if (!initial) flash();
+  }, []);
+
+  useEffect(() => {
+    if (!highlight) return;
+    if (!reduce) {
+      slide.setValue(0);
+      Animated.timing(slide, { toValue: 1, duration: 500, easing: EASE, useNativeDriver: true }).start();
     }
+    flash();
   }, [highlight]);
 
   const [pill, pillBg] = pillColors(report.status);
@@ -161,21 +140,34 @@ function ReportCard({ report, type, highlight }) {
 
   return (
     <Animated.View
-      style={[
-        styles.report,
-        { borderColor: flash.interpolate({ inputRange: [0, 1], outputRange: [colors.line, colors.orange] }) },
-      ]}
+      style={{
+        opacity: enter,
+        transform: [
+          { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [initial ? 16 : -16, 0] }) },
+          { translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) },
+        ],
+      }}
     >
-      <View style={[styles.reportBar, { backgroundColor: type?.color || colors.inkFaint }]} />
-      <View style={styles.reportTop}>
-        <Text style={styles.reportType}>{report.type_label}</Text>
-        <View style={[styles.pill, { backgroundColor: pillBg, borderColor: alpha(pill, 0.4) }]}>
-          <Text style={[styles.pillText, { color: pill }]}>{report.status_label}</Text>
+      <Animated.View
+        style={[
+          styles.report,
+          {
+            borderColor: glow.interpolate({ inputRange: [0, 1], outputRange: [colors.lineStrong, colors.orange] }),
+            shadowOpacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }),
+          },
+        ]}
+      >
+        <View style={[styles.reportBar, { backgroundColor: type?.color || colors.inkFaint }]} />
+        <View style={styles.reportTop}>
+          <Text style={styles.reportType}>{report.type_label}</Text>
+          <View style={[styles.pill, { backgroundColor: pillBg, borderColor: alpha(pill, 0.35) }]}>
+            <Text style={[styles.pillText, { color: pill }]}>{report.status_label}</Text>
+          </View>
         </View>
-      </View>
-      {!!report.description && <Text style={styles.reportDesc}>{report.description}</Text>}
-      <Track status={report.status} />
-      <Text style={styles.reportMeta}>{meta}</Text>
+        {!!report.description && <Text style={styles.reportDesc}>{report.description}</Text>}
+        <Track status={report.status} />
+        <Text style={styles.reportMeta}>{meta}</Text>
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -205,6 +197,7 @@ export default function HomeScreen({ session, onLogout }) {
   const [reportsError, setReportsError] = useState("");
   const [highlightId, setHighlightId] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const firstList = useRef(true); // the first list rises in; reports that come later drop in
 
   // Witness mode and questions
   const [witnessOn, setWitnessOn] = useState(false);
@@ -410,20 +403,29 @@ export default function HomeScreen({ session, onLogout }) {
     return "Операторът на 112 го вижда. Ще ви уведомим, когато екип поеме случая.";
   }
 
+  useEffect(() => {
+    if (reports !== null) firstList.current = false;
+  }, [reports]);
+
   // ---------- Render ----------
 
   const firstName = (session.user.full_name || "").trim().split(/\s+/)[0];
-  const radarColor = gpsState.state === "found" ? colors.teal : colors.amber;
+  const radarColor = gpsState.state === "found" ? colors.orange : colors.amber;
   const chipTone =
-    gpsState.state === "found" ? [colors.tealBright, colors.tealSoft] : gpsState.state === "off" ? [colors.amber, colors.amberSoft] : [colors.inkSoft, "rgba(255,255,255,0.04)"];
+    gpsState.state === "found" ? [colors.orangeBright, colors.orangeSoft] : gpsState.state === "off" ? [colors.amber, colors.amberSoft] : [colors.inkSoft, "rgba(255,255,255,0.04)"];
   const witnessPoint = currentLocation();
   const types = meta ? meta.types : [];
 
   return (
     <View style={{ flex: 1 }}>
       {/* Emergency call bar: red is for emergencies only. */}
-      <Pressable onPress={() => Linking.openURL("tel:112")} style={{ paddingTop: insets.top, backgroundColor: "#d92d20" }}>
-        <LinearGradient colors={["#d92d20", colors.red, "#d92d20"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.callBar}>
+      <Pressable
+        onPress={() => Linking.openURL("tel:112")}
+        style={{ paddingTop: insets.top, backgroundColor: colors.emergencyDeep }}
+        accessibilityRole="link"
+        accessibilityLabel="При опасност за живота се обадете на 112"
+      >
+        <LinearGradient colors={[colors.emergencyDeep, colors.emergency, colors.emergencyDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.callBar}>
           <Text style={styles.callText}>При опасност за живота се обадете</Text>
           <View style={styles.callPill}>
             <Text style={styles.callPillText}>112</Text>
@@ -436,7 +438,7 @@ export default function HomeScreen({ session, onLogout }) {
         <View style={styles.headerRight}>
           <View style={[styles.connDot, { backgroundColor: online ? colors.teal : colors.inkFaint }]} />
           <Text style={styles.connText}>{online ? "На линия" : "Свързване…"}</Text>
-          <Pressable onPress={logout} style={styles.logout} hitSlop={6}>
+          <Pressable onPress={logout} style={styles.logout} hitSlop={6} accessibilityRole="button">
             <Text style={styles.logoutText}>Изход</Text>
           </Pressable>
         </View>
@@ -446,20 +448,24 @@ export default function HomeScreen({ session, onLogout }) {
         contentContainerStyle={[styles.main, { paddingBottom: insets.bottom + 40 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.orange} colors={[colors.orange]} />}
       >
-        <Text style={styles.greeting}>
-          {firstName ? "Здравейте, " : "Здравейте. "}
-          {!!firstName && <Text style={{ color: colors.orange }}>{firstName}</Text>}
-          {firstName ? ". " : ""}Какво се случва?
-        </Text>
+        <Rise index={0}>
+          <Text style={[text.title, styles.greeting]} accessibilityRole="header">
+            {firstName ? "Здравейте, " : "Здравейте. "}
+            {!!firstName && <Text style={{ color: colors.orange }}>{firstName}</Text>}
+            {firstName ? ". " : ""}Какво се случва?
+          </Text>
+        </Rise>
 
         {/* Location status, with a small radar. */}
-        <GlowCard style={{ marginBottom: 28 }}>
+        <Rise index={1}>
+        <Eyebrow>Вашето място</Eyebrow>
+        <GlowCard style={{ marginBottom: 36 }}>
           <View style={styles.statusRadar}>
             <Radar size={120} color={radarColor} active={gpsState.state !== "off"} />
           </View>
           <View style={styles.statusRow}>
-            <View style={[styles.statusIcon, gpsState.state === "found" && { borderColor: alpha(colors.teal, 0.45), backgroundColor: alpha(colors.teal, 0.16) }]}>
-              <LineIcon {...ICONS.pin} color={gpsState.state === "found" ? colors.tealBright : colors.inkSoft} />
+            <View style={[styles.statusIcon, gpsState.state === "found" && { borderColor: colors.orangeLine, backgroundColor: colors.orangeSoft }]}>
+              <LineIcon {...ICONS.pin} color={gpsState.state === "found" ? colors.orangeBright : colors.inkSoft} />
             </View>
             <View style={{ flex: 1, paddingRight: 70 }}>
               <Text style={styles.statusSmall}>Вашето местоположение</Text>
@@ -470,14 +476,17 @@ export default function HomeScreen({ session, onLogout }) {
             <View style={[styles.chip, { borderColor: alpha(chipTone[0] === colors.inkSoft ? "#ffffff" : chipTone[0], 0.35), backgroundColor: chipTone[1] }]}>
               <Text style={[styles.chipText, { color: chipTone[0] }]}>{gpsState.chip}</Text>
             </View>
-            <View style={[styles.chip, { borderColor: "rgba(255,107,26,0.35)", backgroundColor: colors.orangeSoft }]}>
+            <View style={[styles.chip, { borderColor: colors.orangeLine, backgroundColor: colors.orangeSoft }]}>
               <Text style={[styles.chipText, { color: colors.orangeBright }]}>Директно към 112</Text>
             </View>
           </View>
         </GlowCard>
+        </Rise>
 
-        <StepLabel number="01">Подайте сигнал</StepLabel>
-        <Text style={[text.hint, styles.lead]}>Изберете вида на сигнала. Ще го видят операторите на 112 веднага.</Text>
+        <Rise index={2}>
+          <StepLabel number="01">Подайте сигнал</StepLabel>
+          <Text style={[text.hint, styles.lead]}>Изберете вида на сигнала. Ще го видят операторите на 112 веднага.</Text>
+        </Rise>
 
         {!!metaError && (
           <View style={{ gap: 10, marginBottom: 12 }}>
@@ -499,27 +508,21 @@ export default function HomeScreen({ session, onLogout }) {
           ))}
         </View>
 
-        <StepLabel number="02" style={{ marginTop: 34 }}>
+        <StepLabel number="02" style={{ marginTop: 40 }}>
           Помогнете наблизо
         </StepLabel>
         <View style={[styles.witness, witnessOn && styles.witnessOn]}>
-          <LinearGradient
-            colors={[alpha(colors.blue, 0.18), "rgba(16,18,23,0)"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0.8, y: 0.8 }}
-            style={StyleSheet.absoluteFill}
-          />
           <View style={styles.witnessHead}>
             <View style={styles.witnessIcon}>
-              <LineIcon {...ICONS.eye} size={20} color="#a8c8ff" />
+              <LineIcon {...ICONS.eye} size={20} color={witnessOn ? colors.orangeBright : colors.inkSoft} />
             </View>
             <Text style={styles.witnessTitle}>Помагам като свидетел</Text>
             <Switch
               value={witnessOn}
               onValueChange={setWitness}
-              trackColor={{ false: "#2a2a2f", true: colors.blue }}
+              trackColor={{ false: colors.surface3, true: colors.orange }}
               thumbColor="#ffffff"
-              ios_backgroundColor="#2a2a2f"
+              ios_backgroundColor={colors.surface3}
               accessibilityLabel="Помагам като свидетел"
             />
           </View>
@@ -530,7 +533,7 @@ export default function HomeScreen({ session, onLogout }) {
           <View style={styles.witnessFoot}>
             <Text style={[text.hint, { flex: 1 }]}>
               Местоположение:{" "}
-              <Text style={{ color: witnessPoint ? "#a8c8ff" : colors.ink, fontFamily: fonts.semibold }}>
+              <Text style={{ color: witnessPoint ? colors.orangeBright : colors.ink, fontFamily: fonts.semibold }}>
                 {manual ? "избрано на картата" : gps ? "по GPS" : "още не е определено"}
               </Text>
             </Text>
@@ -538,12 +541,14 @@ export default function HomeScreen({ session, onLogout }) {
           </View>
         </View>
 
-        <StepLabel number="03" style={{ marginTop: 34 }}>
+        <StepLabel number="03" style={{ marginTop: 40 }}>
           Следете статуса
         </StepLabel>
         <View style={styles.sectionTitle}>
-          <Text style={styles.h2}>Моите сигнали</Text>
-          {!!reports?.length && <Text style={text.hint}>{reports.length}</Text>}
+          <Text style={[text.title, styles.h2]} accessibilityRole="header">
+            Моите сигнали
+          </Text>
+          {!!reports?.length && <Text style={[text.number, styles.count]}>{reports.length}</Text>}
         </View>
         {!!reportsError && <Text style={text.error}>{reportsError}</Text>}
         {reports === null && !reportsError && <Text style={text.hint}>Зареждане…</Text>}
@@ -553,8 +558,15 @@ export default function HomeScreen({ session, onLogout }) {
           </View>
         )}
         <View style={{ gap: 10 }}>
-          {(reports || []).map((report) => (
-            <ReportCard key={report.id} report={report} type={meta?.byKey[report.type]} highlight={report.incident_id === highlightId} />
+          {(reports || []).map((report, i) => (
+            <ReportCard
+              key={report.id}
+              report={report}
+              type={meta?.byKey[report.type]}
+              highlight={report.incident_id === highlightId}
+              initial={firstList.current}
+              index={i}
+            />
           ))}
         </View>
       </ScrollView>
@@ -596,9 +608,9 @@ export default function HomeScreen({ session, onLogout }) {
 
 const styles = StyleSheet.create({
   callBar: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, minHeight: 46, paddingHorizontal: 16, paddingVertical: 8 },
-  callText: { color: "#fff", fontFamily: fonts.semibold, fontSize: 15, flexShrink: 1 },
-  callPill: { paddingHorizontal: 12, paddingVertical: 1, borderRadius: 999, backgroundColor: "#fff" },
-  callPillText: { color: colors.red, fontFamily: fonts.bold, fontSize: 16 },
+  callText: { color: colors.onEmergency, fontFamily: fonts.semibold, fontSize: 15, flexShrink: 1 },
+  callPill: { paddingHorizontal: 12, paddingVertical: 1, borderRadius: 999, backgroundColor: colors.onEmergency },
+  callPillText: { color: colors.emergencyDeep, fontFamily: fonts.bold, fontSize: 16 },
 
   header: {
     flexDirection: "row",
@@ -608,16 +620,16 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
-    backgroundColor: "rgba(12,12,14,0.9)",
+    backgroundColor: "rgba(16,12,10,0.9)",
   },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 8 },
   connDot: { width: 8, height: 8, borderRadius: 4 },
   connText: { color: colors.inkSoft, fontFamily: fonts.medium, fontSize: 13 },
-  logout: { marginLeft: 4, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.line },
+  logout: { marginLeft: 4, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.lineStrong },
   logoutText: { color: colors.inkSoft, fontFamily: fonts.semibold, fontSize: 14 },
 
-  main: { paddingHorizontal: 16, paddingTop: 28 },
-  greeting: { color: colors.ink, fontFamily: fonts.semibold, fontSize: 30, lineHeight: 33, letterSpacing: -1, marginBottom: 18 },
+  main: { paddingHorizontal: 16, paddingTop: 30 },
+  greeting: { fontSize: 42, lineHeight: 44, marginBottom: 30 },
   lead: { fontSize: 15, color: colors.inkSoft, marginBottom: 16 },
 
   statusRadar: { position: "absolute", top: -2, right: -10 },
@@ -627,8 +639,8 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
-    backgroundColor: "#1f1f23",
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.surface2,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -638,79 +650,89 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 11, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
   chipText: { fontFamily: fonts.medium, fontSize: 12 },
 
-  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 16 },
-  tileWrap: { width: "48%" },
-  tileEdge: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 7,
-    bottom: -7,
-    borderRadius: 20,
+  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 },
+  tileWrap: { width: "48.5%" },
+  tile: {
+    minHeight: 140,
+    padding: 16,
+    borderRadius: 16,
     borderWidth: 1,
-    backgroundColor: "#0c0c0e",
-    shadowColor: "#000",
-    shadowOpacity: 0.85,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 8,
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
+    justifyContent: "space-between",
   },
-  tile: { minHeight: 140, padding: 16, borderRadius: 20, borderWidth: 1, overflow: "hidden", justifyContent: "space-between" },
-  tileShine: { position: "absolute", top: 0, left: 14, right: 14, height: 1, backgroundColor: "rgba(255,255,255,0.12)" },
+  tilePressed: { borderColor: colors.orangeLineStrong, transform: [{ translateY: 1 }] },
   tileTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
   tileLabel: { color: colors.ink, fontFamily: fonts.semibold, fontSize: 16, lineHeight: 20, marginTop: 24 },
   urgent: { flexDirection: "row", alignItems: "center", gap: 5 },
   urgentDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.red },
-  urgentText: { color: "#ff7a70", fontFamily: fonts.semibold, fontSize: 12 },
+  urgentText: { color: colors.redText, fontFamily: fonts.semibold, fontSize: 12 },
 
   witness: {
     padding: 18,
-    borderRadius: 20,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(91,155,255,0.3)",
-    backgroundColor: "#11141b",
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.surface,
     overflow: "hidden",
   },
-  witnessOn: { borderColor: "rgba(91,155,255,0.7)", shadowColor: colors.blue, shadowOpacity: 0.45, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
+  witnessOn: { borderColor: colors.orangeLineStrong, shadowColor: colors.orange, shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
   witnessHead: { flexDirection: "row", alignItems: "center", gap: 12 },
   witnessIcon: {
     width: 40,
     height: 40,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "rgba(91,155,255,0.4)",
-    backgroundColor: "rgba(91,155,255,0.18)",
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.surface2,
     alignItems: "center",
     justifyContent: "center",
   },
-  witnessTitle: { flex: 1, color: colors.ink, fontFamily: fonts.bold, fontSize: 18, letterSpacing: -0.3 },
+  witnessTitle: { flex: 1, color: colors.ink, fontFamily: fonts.bold, fontSize: 18, letterSpacing: -0.2 },
   witnessText: { color: colors.inkSoft, fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, marginTop: 12, marginBottom: 14 },
   witnessFoot: { paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
 
-  sectionTitle: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: 14 },
-  h2: { color: colors.ink, fontFamily: fonts.bold, fontSize: 22, letterSpacing: -0.6 },
+  sectionTitle: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: 16 },
+  h2: { fontSize: 38, lineHeight: 40 },
+  count: { color: colors.orangeBright, fontSize: 28 },
   empty: { padding: 22, borderRadius: 16, borderWidth: 1, borderStyle: "dashed", borderColor: colors.lineStrong },
 
+  // A thin line and no heavy shadow, so a long list scrolls smoothly; the glow is only for a moment.
   report: {
-    paddingVertical: 14,
+    paddingVertical: 16,
     paddingRight: 16,
     paddingLeft: 20,
     borderRadius: 16,
     borderWidth: 1,
-    backgroundColor: "#151517",
-    shadowColor: "#000",
-    shadowOpacity: 0.6,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4,
+    backgroundColor: colors.surface,
+    shadowColor: colors.orange,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 0 },
   },
-  reportBar: { position: "absolute", left: 0, top: 14, bottom: 14, width: 3, borderTopRightRadius: 3, borderBottomRightRadius: 3 },
+  reportBar: { position: "absolute", left: 0, top: 16, bottom: 16, width: 3, borderTopRightRadius: 3, borderBottomRightRadius: 3 },
   reportTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   reportType: { flex: 1, color: colors.ink, fontFamily: fonts.semibold, fontSize: 16 },
   pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
   pillText: { fontFamily: fonts.semibold, fontSize: 12 },
   reportDesc: { color: colors.inkSoft, fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, marginTop: 6 },
-  track: { flexDirection: "row", gap: 4, marginTop: 12 },
-  trackStep: { flex: 1, height: 4, borderRadius: 2, overflow: "hidden" },
-  reportMeta: { color: colors.inkFaint, fontFamily: fonts.regular, fontSize: 13, marginTop: 8 },
+
+  track: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 16, marginBottom: 2 },
+  trackLineWrap: { position: "absolute", left: DOT / 2, right: DOT / 2, top: DOT / 2 },
+  trackLine: { position: "absolute", left: 0, right: 0, height: 1, backgroundColor: colors.lineStrong },
+  trackLineDone: { right: undefined, backgroundColor: colors.orange },
+  trackDot: {
+    width: DOT,
+    height: DOT,
+    borderRadius: DOT / 2,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  trackDotDone: { borderColor: colors.orange, backgroundColor: colors.orange },
+  trackDotCurrent: { borderWidth: 2, borderColor: colors.orange, shadowColor: colors.orange, shadowOpacity: 0.6, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
+  trackDotStopped: { borderColor: colors.red, backgroundColor: colors.red },
+  reportMeta: { color: colors.inkFaint, fontFamily: fonts.regular, fontSize: 13, marginTop: 10 },
 });

@@ -2,28 +2,27 @@
 // answer a witness question and the "sent" confirmation.
 
 import { useEffect, useRef, useState } from "react";
-import { Alert, Animated, Easing, Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Animated, Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import * as ImagePicker from "expo-image-picker";
-import { LinearGradient } from "expo-linear-gradient";
 
 import * as api from "./api";
 import { formatDistance } from "./format";
-import { alpha, colors, fonts } from "./theme";
-import { Button, ICONS, LineIcon, Sheet, TypeIcon, text } from "./ui";
+import { colors, fonts } from "./theme";
+import { Button, EASE, ICONS, LineIcon, Sheet, TypeIcon, text, useReducedMotion } from "./ui";
 
 export const SOFIA = { latitude: 42.6977, longitude: 23.3219 };
 
-// A dark map on Android (Google Maps). iOS follows userInterfaceStyle.
+// A warm near-black map on Android (Google Maps). iOS follows userInterfaceStyle.
 export const DARK_MAP = [
-  { elementType: "geometry", stylers: [{ color: "#1a1a1d" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#8a8a93" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#0b0b0c" }] },
+  { elementType: "geometry", stylers: [{ color: "#16110e" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#8e8984" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#070504" }] },
   { featureType: "poi", stylers: [{ visibility: "off" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#2a2a2f" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#3a3a40" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#2a211b" }] },
+  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#4a3122" }] },
   { featureType: "transit", stylers: [{ visibility: "off" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0d1418" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0b0908" }] },
 ];
 
 function region(point, zoomedIn) {
@@ -143,8 +142,8 @@ export function ReportSheet({ type, start, onClose, onSent }) {
   return (
     <Sheet visible={!!type} onClose={onClose} title={type?.label} icon={<TypeIcon type={type} size={44} />}>
       {type?.life_threatening && (
-        <Pressable onPress={() => Linking.openURL("tel:112")} style={styles.danger}>
-          <LineIcon {...ICONS.phone} size={18} color="#ff8178" />
+        <Pressable onPress={() => Linking.openURL("tel:112")} style={styles.danger} accessibilityRole="link">
+          <LineIcon {...ICONS.phone} size={18} color={colors.redText} />
           <Text style={styles.dangerText}>Ако някой е в опасност сега — обадете се на 112</Text>
         </Pressable>
       )}
@@ -187,7 +186,7 @@ export function ReportSheet({ type, start, onClose, onSent }) {
           <Pressable style={styles.stepperBtn} onPress={() => setPeople(Math.max(0, people - 1))} disabled={people === 0} accessibilityLabel="По-малко">
             <Text style={[styles.stepperSign, people === 0 && { color: colors.inkFaint }]}>−</Text>
           </Pressable>
-          <Text style={styles.stepperValue}>{people}</Text>
+          <Text style={[text.number, styles.stepperValue]}>{people}</Text>
           <Pressable style={styles.stepperBtn} onPress={() => setPeople(Math.min(100, people + 1))} disabled={people === 100} accessibilityLabel="Повече">
             <Text style={styles.stepperSign}>+</Text>
           </Pressable>
@@ -248,7 +247,7 @@ export function LocationSheet({ visible, start, onPick, onUseGps, onClose }) {
         >
           {point && (
             <Marker coordinate={point} anchor={{ x: 0.5, y: 1 }}>
-              <Pin color={colors.blue} />
+              <Pin />
             </Marker>
           )}
         </MapView>
@@ -319,7 +318,9 @@ export function QuestionSheet({ question, type, deadline, onAnswered, onSkip }) 
     >
       {question && (
         <>
-          <Text style={styles.question}>{question.question}</Text>
+          <Text style={[text.title, styles.question]} accessibilityRole="header">
+            {question.question}
+          </Text>
           <View style={[styles.mapBox, { height: 150, marginBottom: 16 }]} pointerEvents="none">
             <MapView style={StyleSheet.absoluteFill} initialRegion={region(point, true)} scrollEnabled={false} zoomEnabled={false} {...mapProps()}>
               <Marker coordinate={point} anchor={{ x: 0.5, y: 1 }}>
@@ -349,11 +350,12 @@ export function QuestionSheet({ question, type, deadline, onAnswered, onSkip }) 
 // ---------- Sent ----------
 
 export function SentSheet({ message, onClose }) {
-  const flip = useRef(new Animated.Value(0)).current;
+  const reduce = useReducedMotion();
+  const show = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    if (!message) return;
-    flip.setValue(0);
-    Animated.timing(flip, { toValue: 1, duration: 900, delay: 150, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }).start();
+    if (!message || reduce) return;
+    show.setValue(0);
+    Animated.timing(show, { toValue: 1, duration: 500, delay: 120, easing: EASE, useNativeDriver: true }).start();
   }, [message]);
 
   return (
@@ -361,19 +363,18 @@ export function SentSheet({ message, onClose }) {
       <View style={{ alignItems: "center", paddingTop: 8 }}>
         <Animated.View
           style={{
-            opacity: flip,
+            opacity: show,
             transform: [
-              { perspective: 500 },
-              { rotateY: flip.interpolate({ inputRange: [0, 1], outputRange: ["-200deg", "0deg"] }) },
-              { scale: flip.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) },
+              { translateY: show.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) },
+              { scale: show.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) },
             ],
           }}
         >
-          <LinearGradient colors={[alpha(colors.teal, 0.4), alpha(colors.teal, 0.08)]} style={styles.check}>
-            <LineIcon {...ICONS.check} size={34} strokeWidth={3} color={colors.tealBright} />
-          </LinearGradient>
+          <View style={styles.check}>
+            <LineIcon {...ICONS.check} size={34} strokeWidth={3} color={colors.onOrange} />
+          </View>
         </Animated.View>
-        <Text style={styles.sentTitle}>Сигналът е изпратен</Text>
+        <Text style={[text.title, styles.sentTitle]}>Сигналът е изпратен</Text>
         <Text style={styles.sentText}>{message}</Text>
       </View>
       <Button title="Добре" onPress={onClose} />
@@ -401,7 +402,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 4,
   },
-  pinDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#0b0b0c" },
+  pinDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.markerBg },
   danger: {
     flexDirection: "row",
     alignItems: "center",
@@ -410,10 +411,10 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(240,68,56,0.4)",
+    borderColor: "rgba(229,83,61,0.4)",
     backgroundColor: colors.redSoft,
   },
-  dangerText: { flex: 1, color: "#ff8178", fontFamily: fonts.semibold, fontSize: 14 },
+  dangerText: { flex: 1, color: colors.redText, fontFamily: fonts.semibold, fontSize: 14 },
   textarea: {
     minHeight: 92,
     padding: 14,
@@ -421,7 +422,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.lineStrong,
-    backgroundColor: "rgba(0,0,0,0.35)",
+    backgroundColor: colors.canvas,
     color: colors.ink,
     fontFamily: fonts.regular,
     fontSize: 16,
@@ -434,11 +435,11 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.lineStrong,
-    backgroundColor: "rgba(255,255,255,0.03)",
+    backgroundColor: colors.surface2,
   },
   stepperBtn: { width: 52, height: 46, alignItems: "center", justifyContent: "center" },
-  stepperSign: { color: colors.ink, fontSize: 24, fontFamily: fonts.medium },
-  stepperValue: { minWidth: 40, textAlign: "center", color: colors.ink, fontFamily: fonts.bold, fontSize: 18 },
+  stepperSign: { color: colors.orangeBright, fontSize: 24, fontFamily: fonts.medium },
+  stepperValue: { minWidth: 44, textAlign: "center", color: colors.ink, fontSize: 24 },
   photoAdd: {
     flexDirection: "row",
     alignItems: "center",
@@ -449,24 +450,28 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderStyle: "dashed",
     borderColor: colors.lineStrong,
-    backgroundColor: "rgba(0,0,0,0.3)",
+    backgroundColor: colors.canvas,
   },
   photoAddText: { color: colors.inkSoft, fontFamily: fonts.semibold, fontSize: 15 },
   photoRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   photo: { width: 110, height: 110, borderRadius: 14, borderWidth: 1, borderColor: colors.lineStrong },
   actions: { flexDirection: "row", gap: 10, marginTop: 14 },
-  question: { color: colors.ink, fontFamily: fonts.bold, fontSize: 22, lineHeight: 28, letterSpacing: -0.3, marginBottom: 14 },
+  question: { fontSize: 30, lineHeight: 34, marginBottom: 16 },
   timer: { textAlign: "center", marginTop: 8, fontSize: 13 },
   check: {
     width: 76,
     height: 76,
     borderRadius: 38,
-    borderWidth: 1,
-    borderColor: "rgba(46,211,183,0.5)",
+    backgroundColor: colors.orange,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 16,
+    marginBottom: 18,
+    shadowColor: colors.orange,
+    shadowOpacity: 0.5,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
   },
-  sentTitle: { color: colors.ink, fontFamily: fonts.bold, fontSize: 21, marginBottom: 6 },
+  sentTitle: { fontSize: 32, lineHeight: 36, textAlign: "center", marginBottom: 8 },
   sentText: { color: colors.inkSoft, fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, textAlign: "center", marginBottom: 22 },
 });

@@ -4,6 +4,7 @@
   "main": "index.js",
   "dependencies": {
     "@expo-google-fonts/onest": "^0.4.2",
+    "@expo-google-fonts/oswald": "^0.4.2",
     "@expo-google-fonts/unbounded": "^0.4.1",
     "expo": "~58.0.26",
     "expo-constants": "~58.0.16",

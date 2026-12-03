@@ -7,11 +7,12 @@ import { Alert, Image, Modal, Pressable, StyleSheet, Text, View } from "react-na
 import * as api from "./api";
 import { formatDistance, toDate } from "./format";
 import { alpha, colors, fonts } from "./theme";
-import { Button, Sheet, Toast, text } from "./ui";
+import { Button, Eyebrow, Sheet, Toast, text } from "./ui";
 
 const OPEN_STATUSES = ["new", "assigned", "accepted", "on_scene"];
 const LEVEL_WORDS = { critical: "критичен", high: "висок", medium: "среден", low: "нисък" };
-const LEVEL_COLORS = { critical: colors.red, high: colors.amber, medium: colors.blue, low: colors.inkFaint };
+// The same levels as the operator panel: red, orange, amber, grey.
+const LEVEL_COLORS = { critical: colors.red, high: colors.orange, medium: colors.amber, low: colors.inkFaint };
 
 function clock(value) {
   const date = toDate(value);
@@ -21,7 +22,7 @@ function clock(value) {
 function Section({ title, children }) {
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text>
+      <Eyebrow style={styles.sectionTitle}>{title}</Eyebrow>
       {children}
     </View>
   );
@@ -97,7 +98,7 @@ export default function IncidentDetail({ incidentId, version, onClose, onChanged
   const d = detail;
   const open = d && OPEN_STATUSES.includes(d.status);
   const level = d ? LEVEL_COLORS[d.level] || colors.inkFaint : colors.inkFaint;
-  const levelBg = d && d.level !== "low" ? alpha(level, 0.15) : "rgba(255,255,255,0.05)";
+  const levelBg = d && d.level !== "low" ? alpha(level, 0.15) : colors.blueSoft;
 
   let content = null;
   if (error) {
@@ -115,11 +116,11 @@ export default function IncidentDetail({ incidentId, version, onClose, onChanged
         {/* Header */}
         <View style={[styles.head, { borderLeftColor: level }]}>
           <View style={[styles.score, { backgroundColor: levelBg }]}>
-            <Text style={[styles.scoreNumber, { color: level }]}>{Math.round(d.urgency)}</Text>
+            <Text style={[text.number, styles.scoreNumber, { color: level === colors.orange ? colors.orangeBright : level }]}>{Math.round(d.urgency)}</Text>
             <Text style={[styles.scoreWord, { color: level }]}>{LEVEL_WORDS[d.level] || d.level}</Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>{d.type_label}</Text>
+            <Text style={[text.title, styles.title]}>{d.type_label}</Text>
             <Text style={styles.subtitle}>
               {d.status_label}
               {d.assigned_team ? ": " + d.assigned_team.name : ""}. Получен в {clock(d.created_at)}.
@@ -131,14 +132,14 @@ export default function IncidentDetail({ incidentId, version, onClose, onChanged
           {(d.urgency_breakdown || []).map((item, i) => (
             <View key={i} style={styles.row}>
               <Text style={styles.rowLabel}>{item.label}</Text>
-              <Text style={[styles.rowNum, item.points < 0 && { color: "#ff7a70" }]}>
+              <Text style={[styles.rowNum, item.points < 0 && { color: colors.redText }]}>
                 {item.points < 0 ? "−" + Math.abs(item.points) : "+" + item.points}
               </Text>
             </View>
           ))}
           <View style={[styles.row, { borderBottomWidth: 0 }]}>
             <Text style={[styles.rowLabel, { color: colors.ink, fontFamily: fonts.bold }]}>Общо</Text>
-            <Text style={styles.rowNum}>{Math.round(d.urgency)}</Text>
+            <Text style={[styles.rowNum, styles.rowTotal]}>{Math.round(d.urgency)}</Text>
           </View>
         </Section>
 
@@ -147,10 +148,10 @@ export default function IncidentDetail({ incidentId, version, onClose, onChanged
             <>
               <View style={styles.bar}>
                 {[
-                  [d.witness_yes, colors.green],
+                  [d.witness_yes, colors.orange],
                   [d.witness_no, colors.red],
-                  [d.witness_unsure, "#8a8a93"],
-                  [waiting, "rgba(255,255,255,0.1)"],
+                  [d.witness_unsure, colors.inkFaint],
+                  [waiting, colors.lineStrong],
                 ].map(([n, color], i) => (n ? <View key={i} style={{ flex: n, backgroundColor: color }} /> : null))}
               </View>
               <Text style={styles.counts}>
@@ -237,7 +238,7 @@ export default function IncidentDetail({ incidentId, version, onClose, onChanged
               onPress={confirmFalse}
               disabled={busy}
               style={{ flex: 1 }}
-              textStyle={{ color: "#ff7a70" }}
+              textStyle={{ color: colors.redText }}
             />
           </View>
         )}
@@ -245,7 +246,7 @@ export default function IncidentDetail({ incidentId, version, onClose, onChanged
         <Section title="История">
           {d.events.map((e, i) => (
             <View key={i} style={styles.event}>
-              <Text style={styles.eventTime}>{clock(e.created_at)}</Text>
+              <Text style={[text.number, styles.eventTime]}>{clock(e.created_at)}</Text>
               <Text style={[styles.small, { flex: 1, color: colors.inkSoft, fontSize: 13 }]}>{e.text}</Text>
             </View>
           ))}
@@ -269,25 +270,26 @@ export default function IncidentDetail({ incidentId, version, onClose, onChanged
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: "row", alignItems: "center", gap: 14, paddingLeft: 12, borderLeftWidth: 4, marginBottom: 6 },
-  score: { width: 78, paddingVertical: 9, borderRadius: 10, alignItems: "center" },
-  scoreNumber: { fontFamily: fonts.bold, fontSize: 32, lineHeight: 34, fontVariant: ["tabular-nums"] },
-  scoreWord: { fontFamily: fonts.semibold, fontSize: 11, marginTop: 2 },
-  title: { color: colors.ink, fontFamily: fonts.bold, fontSize: 20 },
+  head: { flexDirection: "row", alignItems: "center", gap: 14, paddingLeft: 12, borderLeftWidth: 3, marginBottom: 6 },
+  score: { width: 80, paddingVertical: 9, borderRadius: 14, alignItems: "center" },
+  scoreNumber: { fontSize: 36, lineHeight: 40 },
+  scoreWord: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 1.2, textTransform: "uppercase", marginTop: 2 },
+  title: { fontSize: 30, lineHeight: 34 },
   subtitle: { color: colors.inkSoft, fontFamily: fonts.regular, fontSize: 13, marginTop: 3, lineHeight: 18 },
 
-  section: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
-  sectionTitle: { color: colors.inkSoft, fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.7, marginBottom: 10 },
+  section: { paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
+  sectionTitle: { marginBottom: 12 },
   body: { color: colors.ink, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
   small: { color: colors.inkFaint, fontFamily: fonts.regular, fontSize: 12, marginTop: 3, lineHeight: 17 },
 
   row: { flexDirection: "row", justifyContent: "space-between", gap: 10, paddingVertical: 5, borderBottomWidth: 1, borderBottomColor: colors.line },
   rowLabel: { flex: 1, color: colors.inkSoft, fontFamily: fonts.regular, fontSize: 14 },
   rowNum: { color: colors.ink, fontFamily: fonts.semibold, fontSize: 14, fontVariant: ["tabular-nums"] },
+  rowTotal: { color: colors.orangeBright, fontFamily: fonts.number, fontSize: 20 },
 
-  bar: { flexDirection: "row", height: 10, borderRadius: 5, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.06)" },
+  bar: { flexDirection: "row", height: 8, borderRadius: 4, overflow: "hidden", backgroundColor: colors.blueSoft },
   counts: { color: colors.inkSoft, fontFamily: fonts.regular, fontSize: 13, marginTop: 8 },
-  countNum: { color: colors.ink, fontFamily: fonts.bold },
+  countNum: { color: colors.ink, fontFamily: fonts.number, fontSize: 15 },
 
   candidate: {
     flexDirection: "row",
@@ -295,15 +297,15 @@ const styles = StyleSheet.create({
     gap: 10,
     padding: 12,
     marginBottom: 6,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface2,
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.surface,
   },
-  preferred: { borderColor: "rgba(255,107,26,0.5)", backgroundColor: "#1f1712" },
+  preferred: { borderColor: colors.orangeLineStrong, backgroundColor: colors.surface2 },
   candidateTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
   candidateName: { color: colors.ink, fontFamily: fonts.bold, fontSize: 14 },
-  recommended: { paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: "rgba(255,107,26,0.35)", backgroundColor: colors.orangeSoft },
+  recommended: { paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.orangeLine, backgroundColor: colors.orangeSoft },
   recommendedText: { color: colors.orangeBright, fontFamily: fonts.semibold, fontSize: 11 },
 
   report: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
@@ -314,7 +316,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", gap: 8 },
 
   event: { flexDirection: "row", gap: 10, paddingVertical: 3 },
-  eventTime: { color: colors.inkFaint, fontFamily: fonts.medium, fontSize: 13, fontVariant: ["tabular-nums"] },
+  eventTime: { color: colors.orangeBright, fontSize: 14 },
 
   viewer: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.94)", padding: 16 },
   viewerImage: { width: "100%", height: "100%" },
