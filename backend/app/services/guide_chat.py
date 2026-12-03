@@ -84,6 +84,25 @@ MAX_CARDS = 2
 # What the operator sees next to a message the model understood, and next to its advice.
 MODEL_LABEL = "автоматично разбрано"
 ADVICE_LABEL = "автоматичен съвет"
+CARD_SUFFIX = ": какво да направите"  # after a situation's title, above its steps
+
+# The fixed lines in English. Messages are stored in Bulgarian; message_view() shows them in the
+# reader's language. Text written by people, and by the model, is shown as it was written.
+ENGLISH = {
+    OPENING: "Your report is with 112.",
+    STEPS_INTRO: "What to do now:",
+    STEPS_CHANGED: "New for your situation – what to do now:",
+    ACK_ANSWER: "Thank you, I saved your answer.",
+    ACK_TEXT: "Thank you, 112 can see your message.",
+    CLOSING: "Thank you. 112 can see everything. If something changes, write here.",
+    CALL_112: "Call 112 now if you haven't yet.",
+    OPERATOR_WILL_ANSWER: "The 112 operator can see your question and will answer here.",
+    ACK_STEPS: "Understood. Here is what to do now:",
+    OFF_TOPIC: "I can only help here with the emergency and first aid. For anything else, please look for the right place.",
+    MODEL_LABEL: "understood automatically",
+    ADVICE_LABEL: "automatic advice",
+}
+CARD_SUFFIX_EN = ": what to do"
 
 # A citizen's message that asks something: a question mark, or one of these at a word start.
 QUESTION_WORDS = (
@@ -127,9 +146,13 @@ EMERGENCY_WORDS = (
 # Simple Bulgarian answers. Read like the list's keywords (services/guide.has_keyword): a word
 # stem matches the start of a word, a trailing space means the whole word. "Don't know" is
 # checked first, because it contains "не".
-UNKNOWN_WORDS = ("не знам", "незнам", "не съм сигур", "нямам представа", "може би", "не мога да кажа")
-NO_WORDS = ("не ", "няма ", "никой ", "нищо ", "не мисля", "в никакъв случай")
-YES_WORDS = ("да ", "има ", "мисля че да", "разбира се", "със сигурност")
+# Plain English answers are read too (apostrophes become spaces: "don't" -> "don t").
+UNKNOWN_WORDS = (
+    "не знам", "незнам", "не съм сигур", "нямам представа", "може би", "не мога да кажа",
+    "don t know", "dont know", "not sure", "no idea", "maybe ",
+)
+NO_WORDS = ("не ", "няма ", "никой ", "нищо ", "не мисля", "в никакъв случай", "no ", "nope ", "nobody ", "nothing ")
+YES_WORDS = ("да ", "има ", "мисля че да", "разбира се", "със сигурност", "yes ", "yeah ", "yep ", "of course ")
 
 
 # ------------------------------------------------------------- pure: what to write
@@ -262,7 +285,7 @@ def mentioned_situations(incident_type: str, text: str) -> list[str]:
 def card_draft(situation_key: str) -> Draft:
     """The steps of one situation from the list, under its title ("Силно кървене: …")."""
     situation = next(s for s in guide.guide().situations if s.key == situation_key)
-    return Draft(ROLE_ASSISTANT, KIND_STEPS, f"{situation.title}: какво да направите", steps=list(situation.steps))
+    return Draft(ROLE_ASSISTANT, KIND_STEPS, f"{situation.title}{CARD_SUFFIX}", steps=list(situation.steps))
 
 
 def choose_cards(danger_keys, new_keys, mentioned_keys, shown_steps) -> list[str]:
@@ -819,18 +842,53 @@ def operator_text(db: Session, incident: Incident, report_id: int, operator: Use
 # ------------------------------------------------------------- views
 
 
-def message_view(message: GuideMessage, waiting: dict[str, GuideMessage] | None = None) -> dict[str, Any]:
-    """One message as JSON. waiting (from open_questions) marks which questions still wait."""
+def _text_in(message: GuideMessage, language: str) -> str:
+    """The message's text in the reader's language, when it is one of our own texts.
+
+    Our own texts: the fixed lines, a step card's title, a question from the list and an answer
+    tapped on a button. Anything else (people's words, the model's lines) stays as written.
+    """
+    text = message.text
+    if language == "bg":
+        return text
+    if message.role == ROLE_ASSISTANT and text in ENGLISH:
+        return ENGLISH[text]
+    if message.kind == KIND_STEPS and text.endswith(CARD_SUFFIX):
+        title = text.removesuffix(CARD_SUFFIX)
+        for s in guide.guide().situations:
+            if s.title == title:
+                return guide.situation_title(s.key, language) + CARD_SUFFIX_EN
+    key = message.question_key
+    if message.kind == KIND_QUESTION and key in guide.guide().questions and text == guide.question_text(key):
+        return guide.question_text(key, language)
+    if message.kind == KIND_ANSWER:
+        for option, label in guide.guide().answers.items():
+            if text == label:
+                return guide.answer_label(option, language)
+    return text
+
+
+def message_view(
+    message: GuideMessage, waiting: dict[str, GuideMessage] | None = None, language: str = "bg"
+) -> dict[str, Any]:
+    """One message as JSON, in the reader's language. waiting (from open_questions) marks which
+    questions still wait."""
+    options = json.loads(message.options) if message.options else None
+    if options and language != "bg":
+        options = [dict(o, label=guide.answer_label(o.get("key"), language)) for o in options]
+    steps = json.loads(message.steps) if message.steps else None
+    if steps and language != "bg":
+        steps = [guide.step_text(step, language) for step in steps]
     view = {
         "id": message.id,
         "incident_id": message.incident_id,
         "report_id": message.report_id,
         "role": message.role,
         "kind": message.kind,
-        "text": message.text,
+        "text": _text_in(message, language),
         "question_key": message.question_key,
-        "options": json.loads(message.options) if message.options else None,
-        "steps": json.loads(message.steps) if message.steps else None,
+        "options": options,
+        "steps": steps,
         "created_at": iso(message.created_at),
     }
     if message.kind == KIND_QUESTION and waiting is not None:
@@ -838,29 +896,33 @@ def message_view(message: GuideMessage, waiting: dict[str, GuideMessage] | None 
     return view
 
 
-def operator_message_view(message: GuideMessage, waiting: dict[str, GuideMessage] | None = None) -> dict[str, Any]:
+def operator_message_view(
+    message: GuideMessage, waiting: dict[str, GuideMessage] | None = None, language: str = "bg"
+) -> dict[str, Any]:
     """One message for the operator: also who wrote it and whether the model understood it."""
     by_model = message.understood_by == guide.SOURCE_MODEL
     label = (ADVICE_LABEL if message.kind == KIND_ADVICE else MODEL_LABEL) if by_model else None
-    return message_view(message, waiting) | {
+    if label is not None and language == "en":
+        label = ENGLISH[label]
+    return message_view(message, waiting, language) | {
         "author_id": message.author_id,
         "understood_by": message.understood_by,
         "understood_label": label,
     }
 
 
-def citizen_chat_view(db: Session, report: Report) -> dict[str, Any]:
+def citizen_chat_view(db: Session, report: Report, language: str = "bg") -> dict[str, Any]:
     """The chat of one report, for the person who sent it."""
     messages = report_messages(db, report.id)
     waiting = open_questions(messages)
     return {
         "report_id": report.id,
         "incident_id": report.incident_id,
-        "messages": [message_view(m, waiting) for m in messages],
+        "messages": [message_view(m, waiting, language) for m in messages],
     }
 
 
-def operator_chat_view(db: Session, incident: Incident) -> dict[str, Any]:
+def operator_chat_view(db: Session, incident: Incident, language: str = "bg") -> dict[str, Any]:
     """All chats of an incident, for the operator. Each message carries its report."""
     messages = incident_messages(db, incident.id)
     by_report: dict[int, list[GuideMessage]] = {}
@@ -870,7 +932,7 @@ def operator_chat_view(db: Session, incident: Incident) -> dict[str, Any]:
     numbers = {r.id: n for n, r in enumerate(incident.reports, start=1)}
     views = []
     for m in messages:
-        view = operator_message_view(m, waiting[m.report_id])
+        view = operator_message_view(m, waiting[m.report_id], language)
         view["report_number"] = numbers.get(m.report_id)
         views.append(view)
     return {

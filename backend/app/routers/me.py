@@ -13,6 +13,7 @@ from app.models import CITIZEN, Incident, Report, User, UserSettings, WitnessReq
 from app.rules import TEAM_KIND_LABELS, get_type
 from app.schemas import PasswordIn, SettingsIn
 from app.security import hash_password, verify_password
+from app.services import language
 from app.services.incidents import STATUS_LABELS, iso
 from app.services.ratelimit import RateLimiter
 
@@ -112,6 +113,7 @@ def update_settings(
         row.witness_questions = data.witness_questions
     if data.language is not None:
         row.language = data.language
+        language.remember(user.id, data.language)
     row.updated_at = utcnow()
     db.commit()
     return settings_view(row)

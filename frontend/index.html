@@ -17,8 +17,8 @@
     if (bar) bar.setAttribute("content", bar.getAttribute("data-" + theme));
   })();
 </script>
-<title>Vigora — сигнал до 112 за секунди</title>
-<meta name="description" content="Прототип на система за сигнали към 112: граждани, оператор и екипи в реално време.">
+<title data-i18n="home.title">Vigora — сигнал до 112 за секунди</title>
+<meta name="description" data-i18n-attr="content:home.description" content="Прототип на система за сигнали към 112: граждани, оператор и екипи в реално време.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Onest:wght@400;500;600&family=Unbounded:wght@700&display=swap" rel="stylesheet">
@@ -248,6 +248,16 @@ section.pad{padding:var(--section) var(--gutter)}
 .theme-btn:hover{border-color:var(--accent)}
 .theme-btn svg{width:1.15rem;height:1.15rem}
 html[data-theme="light"] .theme-btn .icon-sun,html:not([data-theme="light"]) .theme-btn .icon-moon{display:none}
+/* language switch "BG | EN" next to the theme button */
+.lang-switch{display:flex;align-items:center;height:2.75rem;padding:0 .25rem;border-radius:999px;border:1px solid var(--line-strong);font-size:.8rem;font-weight:600;letter-spacing:.06em}
+.lang-switch button{min-width:2.75rem;height:2.75rem;padding:0 .4rem;color:var(--muted);transition:color .3s}
+.lang-switch button:hover{color:var(--foreground)}
+.lang-switch button[aria-pressed="true"]{color:var(--accent-2)}
+.lang-switch button:focus-visible,.theme-btn:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px;border-radius:999px}
+.lang-switch span{color:var(--line-strong)}
+@media (max-width:767px){.lang-switch{font-size:13px}}
+/* On a phone the logo tag gives its room to the language, theme and menu buttons. */
+@media (max-width:479px){.logo small{display:none}.nav-right{gap:.5rem}}
 
 /* light theme: white and black with the same orange; the operator screen stays dark */
 html[data-theme="light"]{--background:#F5F5F4;--foreground:#0B0806;--surface:#FFFFFF;--surface-2:#FAFAFA;--muted:#5A544F;--line:rgba(11,8,6,.10);--line-strong:rgba(11,8,6,.2);--accent-2:#A8440F}
@@ -266,7 +276,7 @@ html[data-theme="light"] .shot::before{background:radial-gradient(120% 120% at 5
 </style>
 </head>
 <body class="loading">
-<a class="skip" href="#main">Към съдържанието</a>
+<a class="skip" href="#main" data-i18n="home.skip">Към съдържанието</a>
 
 <div class="pre" id="pre" aria-hidden="true">
   <p class="lbl pre-brand wordmark">Vig<em>o</em>ra</p>
@@ -275,46 +285,46 @@ html[data-theme="light"] .shot::before{background:radial-gradient(120% 120% at 5
 </div>
 
 <header>
-  <nav class="top" id="top-nav" aria-label="Основна навигация">
-    <a class="logo" href="#top" aria-label="Vigora, към началото"><span class="wordmark">Vig<em>o</em>ra</span><small>Прототип · 112</small></a>
+  <nav class="top" id="top-nav" data-i18n-attr="aria-label:home.nav" aria-label="Основна навигация">
+    <a class="logo" href="#top" data-i18n-attr="aria-label:home.logoLabel" aria-label="Vigora, към началото"><span class="wordmark">Vig<em>o</em>ra</span><small data-i18n="home.prototype">Прототип · 112</small></a>
     <ul class="links">
-      <li><a href="#story">Идеята</a></li>
-      <li><a href="/citizen/">Граждани</a></li>
-      <li><a href="/operator/">Оператор 112</a></li>
-      <li><a href="/team/">Екипи</a></li>
+      <li><a href="#story" data-i18n="home.nav.idea">Идеята</a></li>
+      <li><a href="/citizen/" data-i18n="home.nav.citizens">Граждани</a></li>
+      <li><a href="/operator/" data-i18n="home.nav.operator">Оператор 112</a></li>
+      <li><a href="/team/" data-i18n="home.nav.teams">Екипи</a></li>
       <li><a href="/docs">API</a></li>
     </ul>
-    <div class="nav-right"><button type="button" class="theme-btn" data-theme-toggle aria-label="Светла тема" title="Светла тема"><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
-    <a class="cta" href="/citizen/">Подай сигнал</a>
-    <button class="burger" id="burger" aria-expanded="false" aria-controls="menu" aria-label="Меню"><i></i><i></i><i></i></button></div>
+    <div class="nav-right"><div data-lang-switch></div><button type="button" class="theme-btn" data-theme-toggle aria-label="Светла тема" title="Светла тема"><svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+    <a class="cta" href="/citizen/" data-i18n="home.report">Подай сигнал</a>
+    <button class="burger" id="burger" aria-expanded="false" aria-controls="menu" data-i18n-attr="aria-label:home.menu" aria-label="Меню"><i></i><i></i><i></i></button></div>
   </nav>
 </header>
 <div class="menu" id="menu" aria-hidden="true">
-  <a href="#story" style="transition-delay:.12s">Идеята</a>
-  <a href="/citizen/" style="transition-delay:.18s">Граждани</a>
-  <a href="/operator/" style="transition-delay:.24s">Оператор 112</a>
-  <a href="/team/" style="transition-delay:.30s">Екипи</a>
+  <a href="#story" style="transition-delay:.12s" data-i18n="home.nav.idea">Идеята</a>
+  <a href="/citizen/" style="transition-delay:.18s" data-i18n="home.nav.citizens">Граждани</a>
+  <a href="/operator/" style="transition-delay:.24s" data-i18n="home.nav.operator">Оператор 112</a>
+  <a href="/team/" style="transition-delay:.30s" data-i18n="home.nav.teams">Екипи</a>
   <a href="/docs" style="transition-delay:.36s">API</a>
 </div>
 
 <main id="main">
 <section class="hero" id="top">
   <div class="hero-top">
-    <h2 class="display roles" id="roles-words" aria-label="Сигнал, Свидетели, Спешност, Екип">
-      <span class="line" aria-hidden="true"><span>Сигнал</span></span>
-      <span class="line" aria-hidden="true"><span>Свидетели</span></span>
-      <span class="line" aria-hidden="true"><span>Спешност</span></span>
-      <span class="line" aria-hidden="true"><span>Екип</span></span>
+    <h2 class="display roles" id="roles-words" data-i18n-attr="aria-label:home.roles" aria-label="Сигнал, Свидетели, Спешност, Екип">
+      <span class="line" aria-hidden="true"><span data-i18n="home.role1">Сигнал</span></span>
+      <span class="line" aria-hidden="true"><span data-i18n="home.role2">Свидетели</span></span>
+      <span class="line" aria-hidden="true"><span data-i18n="home.role3">Спешност</span></span>
+      <span class="line" aria-hidden="true"><span data-i18n="home.role4">Екип</span></span>
     </h2>
     <div>
-      <p class="hero-desc fade" id="hero-desc"><b>Сигнал до 112 за секунди, не за минути.</b> Хората наблизо потвърждават, операторът вижда спешността, а най-близкият подходящ екип тръгва.</p>
-      <div class="hero-actions fade" id="hero-actions"><a class="cta" href="/citizen/">Приложение за граждани</a><a class="ghost" href="/operator/">Пулт на оператора</a></div>
+      <p class="hero-desc fade" id="hero-desc" data-i18n-html="home.desc"><b>Сигнал до 112 за секунди, не за минути.</b> Хората наблизо потвърждават, операторът вижда спешността, а най-близкият подходящ екип тръгва.</p>
+      <div class="hero-actions fade" id="hero-actions"><a class="cta" href="/citizen/" data-i18n="home.citizenApp">Приложение за граждани</a><a class="ghost" href="/operator/" data-i18n="home.operatorApp">Пулт на оператора</a></div>
     </div>
   </div>
 
   <div class="stage" id="stage">
-    <div class="screen" role="img" aria-label="Пулт на оператора: карта с пожар, ниво критичен, Пожарна 1 пристига след 3 минути">
-      <div class="sc-bar"><span class="sc-dots"><i></i><i></i><i></i></span><b>Оператор 112</b><span>Карта на инцидентите</span><span class="live">На живо</span></div>
+    <div class="screen" role="img" data-i18n-attr="aria-label:home.screen" aria-label="Пулт на оператора: карта с пожар, ниво критичен, Пожарна 1 пристига след 3 минути">
+      <div class="sc-bar"><span class="sc-dots"><i></i><i></i><i></i></span><b data-i18n="home.sc.title">Оператор 112</b><span data-i18n="home.sc.map">Карта на инцидентите</span><span class="live" data-i18n="home.sc.live">На живо</span></div>
       <div class="sc-body">
         <div class="sc-map">
           <svg viewBox="0 0 400 330" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -333,25 +343,25 @@ html[data-theme="light"] .shot::before{background:radial-gradient(120% 120% at 5
           <span class="unit" style="left:75%;top:62%"></span><span class="unit" style="left:12%;top:20%"></span>
         </div>
         <div class="sc-list">
-          <span class="h">ОТВОРЕНИ · 3</span>
-          <div class="tk hot"><div class="r"><b>Пожар</b><span class="lv c">Критичен</span></div><p>4 сигнала · 2 свидетели · преди 2 мин</p><div class="go">Пожарна 1 · 3 мин</div></div>
-          <div class="tk"><div class="r"><b>Медицински случай</b><span class="lv h">Висок</span></div><p>1 сигнал · питаме 3 души</p></div>
-          <div class="tk"><div class="r"><b>Подозрително</b><span class="lv n">Нисък</span></div><p>2 сигнала · преди 9 мин</p></div>
+          <span class="h" data-i18n="home.sc.open">ОТВОРЕНИ · 3</span>
+          <div class="tk hot"><div class="r"><b data-i18n="home.sc.fire">Пожар</b><span class="lv c" data-i18n="home.sc.critical">Критичен</span></div><p data-i18n="home.sc.fireMeta">4 сигнала · 2 свидетели · преди 2 мин</p><div class="go" data-i18n="home.sc.fireTeam">Пожарна 1 · 3 мин</div></div>
+          <div class="tk"><div class="r"><b data-i18n="home.sc.medical">Медицински случай</b><span class="lv h" data-i18n="home.sc.high">Висок</span></div><p data-i18n="home.sc.medicalMeta">1 сигнал · питаме 3 души</p></div>
+          <div class="tk"><div class="r"><b data-i18n="home.sc.suspicious">Подозрително</b><span class="lv n" data-i18n="home.sc.low">Нисък</span></div><p data-i18n="home.sc.suspiciousMeta">2 сигнала · преди 9 мин</p></div>
         </div>
       </div>
     </div>
-    <div class="flt" style="left:-1.75rem;bottom:2rem"><small>Нов сигнал · преди 10 сек</small><b><span style="display:inline-block;width:.45rem;height:.45rem;margin-right:.45rem;border-radius:50%;background:#E5533D;vertical-align:.1em"></span>Пожар, 3 потвърждения</b></div>
-    <div class="flt" style="right:-1rem;top:-1.4rem;animation-delay:-3.5s"><small>Пожарна 1 приема</small><b style="color:var(--accent-2)">Пристига след 3 мин</b></div>
+    <div class="flt" style="left:-1.75rem;bottom:2rem"><small data-i18n="home.flt.new">Нов сигнал · преди 10 сек</small><b><span style="display:inline-block;width:.45rem;height:.45rem;margin-right:.45rem;border-radius:50%;background:#E5533D;vertical-align:.1em"></span><span data-i18n="home.flt.fire">Пожар, 3 потвърждения</span></b></div>
+    <div class="flt" style="right:-1rem;top:-1.4rem;animation-delay:-3.5s"><small data-i18n="home.flt.accepts">Пожарна 1 приема</small><b style="color:var(--accent-2)" data-i18n="home.flt.arrives">Пристига след 3 мин</b></div>
   </div>
 
   <div class="hero-fade"></div>
   <h1 class="giant display" id="giant" aria-label="Vigora"></h1>
-  <p class="cue fade" id="cue">Превъртете надолу</p>
+  <p class="cue fade" id="cue" data-i18n="home.scroll">Превъртете надолу</p>
 </section>
 
 <div class="mq-wrap">
-  <button class="mq-pause" id="mq-pause" aria-pressed="false">Спри движението</button>
-  <section class="marquee" id="marquee" aria-label="Какво прави Vigora">
+  <button class="mq-pause" id="mq-pause" aria-pressed="false" data-i18n="home.mq.stop">Спри движението</button>
+  <section class="marquee" id="marquee" data-i18n-attr="aria-label:home.mq.label" aria-label="Какво прави Vigora">
     <ul class="track display" id="track"></ul>
   </section>
 </div>
@@ -359,31 +369,32 @@ html[data-theme="light"] .shot::before{background:radial-gradient(120% 120% at 5
 <section class="pad" id="story">
   <div class="grid12">
     <div class="span6">
-      <p class="eyebrow">Идеята</p>
-      <h2 class="display h1 rv" data-lines="Когато десет души|видят едно и също"></h2>
-      <p class="lead fade rv-b">При инцидент много хора звънят на 112 и описват едно и също по различен начин. Vigora събира сигналите от телефона с място и снимка, обединява дублиращите се, пита хората наблизо дали виждат същото и подрежда всичко по спешност, за да тръгне правилният екип по-бързо.</p>
+      <p class="eyebrow" data-i18n="home.idea">Идеята</p>
+      <h2 class="display h1 rv" data-lines-key="home.idea.title"></h2>
+      <p class="lead fade rv-b" data-i18n="home.idea.lead">При инцидент много хора звънят на 112 и описват едно и също по различен начин. Vigora събира сигналите от телефона с място и снимка, обединява дублиращите се, пита хората наблизо дали виждат същото и подрежда всичко по спешност, за да тръгне правилният екип по-бързо.</p>
     </div>
     <ul class="span6 principles" style="padding-top:.5rem">
-      <li class="fade rv-b" data-d="0"><span class="n">01</span><div><h3>Десет сигнала, един инцидент</h3><p>Сигналите за едно и също място и вид се обединяват автоматично, така операторът не губи време в повторения.</p></div></li>
-      <li class="fade rv-b" data-d="90"><span class="n">02</span><div><h3>Свидетели в реално време</h3><p>Хората наблизо получават въпрос „Виждате ли това?“ и отговарят с едно докосване. Местата им остават само в паметта.</p></div></li>
-      <li class="fade rv-b" data-d="180"><span class="n">03</span><div><h3>Спешност, която се обяснява</h3><p>Всеки инцидент има ниво и причина: вид, засегнати, потвърждения, снимка, време на чакане. Нищо не е черна кутия.</p></div></li>
-      <li class="fade rv-b" data-d="270"><span class="n">04</span><div><h3>Най-близкият подходящ екип</h3><p>Системата предлага свободния екип от правилния вид с разстояние и време. Решава операторът.</p></div></li>
+      <li class="fade rv-b" data-d="0"><span class="n">01</span><div><h3 data-i18n="home.p1.title">Десет сигнала, един инцидент</h3><p data-i18n="home.p1.text">Сигналите за едно и също място и вид се обединяват автоматично, така операторът не губи време в повторения.</p></div></li>
+      <li class="fade rv-b" data-d="90"><span class="n">02</span><div><h3 data-i18n="home.p2.title">Свидетели в реално време</h3><p data-i18n="home.p2.text">Хората наблизо получават въпрос „Виждате ли това?“ и отговарят с едно докосване. Местата им остават само в паметта.</p></div></li>
+      <li class="fade rv-b" data-d="180"><span class="n">03</span><div><h3 data-i18n="home.p3.title">Спешност, която се обяснява</h3><p data-i18n="home.p3.text">Всеки инцидент има ниво и причина: вид, засегнати, потвърждения, снимка, време на чакане. Нищо не е черна кутия.</p></div></li>
+      <li class="fade rv-b" data-d="270"><span class="n">04</span><div><h3 data-i18n="home.p4.title">Най-близкият подходящ екип</h3><p data-i18n="home.p4.text">Системата предлага свободния екип от правилния вид с разстояние и време. Решава операторът.</p></div></li>
     </ul>
   </div>
 </section>
 
 <footer class="contact" id="contact" style="padding-top:2rem">
-  <div class="warn fade rv-b"><p>Vigora е прототип и <b style="color:var(--accent-2);font-weight:500">не замества телефон 112</b>. При реална опасност се обадете.</p><a href="tel:112" aria-label="Обадете се на 112">112</a></div>
+  <div class="warn fade rv-b"><p data-i18n-html="home.warn">Vigora е прототип и <b style="color:var(--accent-2);font-weight:500">не замества телефон 112</b>. При реална опасност се обадете.</p><a href="tel:112" data-i18n-attr="aria-label:home.call112" aria-label="Обадете се на 112">112</a></div>
   <div class="foot grid12">
-    <div class="span6"><p class="sig wordmark">Vig<em>o</em>ra</p><p class="tag">Национален турнир „Джон Атанасов“ · 2026</p></div>
-    <nav class="span3" aria-label="Приложения"><ul>
-      <li><a href="/citizen/">Граждани</a></li><li><a href="/operator/">Оператор 112</a></li><li><a href="/team/">Екипи</a></li><li><a href="/docs">API документация</a></li>
+    <div class="span6"><p class="sig wordmark">Vig<em>o</em>ra</p><p class="tag" data-i18n="home.tag">Национален турнир „Джон Атанасов“ · 2026</p></div>
+    <nav class="span3" data-i18n-attr="aria-label:home.apps" aria-label="Приложения"><ul>
+      <li><a href="/citizen/" data-i18n="home.nav.citizens">Граждани</a></li><li><a href="/operator/" data-i18n="home.nav.operator">Оператор 112</a></li><li><a href="/team/" data-i18n="home.nav.teams">Екипи</a></li><li><a href="/docs" data-i18n="home.apiDocs">API документация</a></li>
     </ul></nav>
-    <p class="span3 copy">© 2026 Vigora. Прототип.</p>
+    <p class="span3 copy" data-i18n="home.copy">© 2026 Vigora. Прототип.</p>
   </div>
 </footer>
 </main>
 
+<script src="/shared/i18n.js"></script>
 <script src="/shared/vigora.js"></script>
 <script>
 (function(){
@@ -399,22 +410,35 @@ html[data-theme="light"] .shot::before{background:radial-gradient(120% 120% at 5
     s.appendChild(t); giant.appendChild(s);
   });
 
-  // marquee words, twice
-  var words=["Сигнал за секунди","Свидетели наблизо","Спешност с обяснение","Най-близкият екип","Снимките остават при нас"];
-  var track=document.getElementById("track");
-  words.concat(words).forEach(function(w,i){var li=document.createElement("li");li.textContent=w;if(i>=words.length)li.setAttribute("aria-hidden","true");track.appendChild(li);});
-  var mqBtn=document.getElementById("mq-pause"), mq=document.getElementById("marquee");
-  mqBtn.onclick=function(){var p=mq.classList.toggle("paused");mqBtn.setAttribute("aria-pressed",p);mqBtn.textContent=p?"Пусни движението":"Спри движението";};
+  var t=Vigora.t;
 
-  // headings split into lines
-  document.querySelectorAll(".rv").forEach(function(h){
-    h.setAttribute("aria-label",h.dataset.lines.replace("|"," "));
-    h.dataset.lines.split("|").forEach(function(l,i){
-      var o=document.createElement("span");o.className="line";o.setAttribute("aria-hidden","true");
-      var s=document.createElement("span");s.textContent=l;s.style.transitionDelay=(i*90)+"ms";
-      o.appendChild(s);h.appendChild(o);
+  // marquee words, twice; drawn again when the language changes
+  var track=document.getElementById("track");
+  function drawMarquee(){
+    var words=[1,2,3,4,5].map(function(n){return t("home.mq."+n);});
+    track.textContent="";
+    words.concat(words).forEach(function(w,i){var li=document.createElement("li");li.textContent=w;if(i>=words.length)li.setAttribute("aria-hidden","true");track.appendChild(li);});
+  }
+  var mqBtn=document.getElementById("mq-pause"), mq=document.getElementById("marquee");
+  function labelPause(){var p=mq.classList.contains("paused");mqBtn.setAttribute("aria-pressed",p);mqBtn.textContent=t(p?"home.mq.play":"home.mq.stop");}
+  mqBtn.onclick=function(){mq.classList.toggle("paused");labelPause();};
+
+  // headings split into lines (the text comes from the dictionary, "|" breaks the line)
+  function drawHeadings(){
+    document.querySelectorAll(".rv").forEach(function(h){
+      var text=t(h.dataset.linesKey);
+      h.setAttribute("aria-label",text.replace("|"," "));
+      h.textContent="";
+      text.split("|").forEach(function(l,i){
+        var o=document.createElement("span");o.className="line";o.setAttribute("aria-hidden","true");
+        var s=document.createElement("span");s.textContent=l;s.style.transitionDelay=(i*90)+"ms";
+        o.appendChild(s);h.appendChild(o);
+      });
     });
-  });
+  }
+  drawMarquee(); labelPause(); drawHeadings();
+  // The "in" class stays on the heading itself, so redrawn lines keep their shown state.
+  document.addEventListener("languagechange",function(){drawMarquee();labelPause();drawHeadings();});
 
   // hero roles stagger
   document.querySelectorAll("#roles-words .line>span").forEach(function(s,i){s.style.transitionDelay=(i*80)+"ms";});

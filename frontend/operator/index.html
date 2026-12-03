@@ -28,7 +28,7 @@
       }
     })();
   </script>
-  <title>Vigora — Оператор 112</title>
+  <title data-i18n="o.pageTitle">Vigora — Оператор 112</title>
   <link rel="icon" href="/citizen/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
@@ -41,32 +41,33 @@
   <main id="login-screen" class="login-page hidden" aria-labelledby="login-title">
     <div class="login-giant display" aria-hidden="true">Vig<span>o</span>ra</div>
     <div class="login-card">
+      <div data-lang-switch></div>
       <button type="button" class="theme-toggle" data-theme-toggle aria-label="Светла тема" title="Светла тема">
         <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
         <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
-      <a class="wordmark" href="/" aria-label="Vigora — начална страница">Vig<em>o</em>ra</a>
-      <p class="app-name eyebrow rise">Оператор 112</p>
-      <h1 class="login-title display rise" id="login-title">Вход за оператори</h1>
+      <a class="wordmark" href="/" aria-label="Vigora — начална страница" data-i18n-attr="aria-label:common.home">Vig<em>o</em>ra</a>
+      <p class="app-name eyebrow rise" data-i18n="top.operator">Оператор 112</p>
+      <h1 class="login-title display rise" id="login-title" data-i18n="login.operator.title">Вход за оператори</h1>
 
       <form id="login-form" class="rise" novalidate>
         <div class="field">
-          <label for="username">Потребителско име</label>
+          <label for="username" data-i18n="login.username">Потребителско име</label>
           <input id="username" name="username" autocomplete="username" autocapitalize="none"
                  spellcheck="false" required>
         </div>
         <div class="field">
-          <label for="password">Парола</label>
+          <label for="password" data-i18n="login.password">Парола</label>
           <input id="password" name="password" type="password" autocomplete="current-password" required>
         </div>
         <p id="login-error" class="error-text hidden" role="alert"></p>
-        <button type="submit" class="btn btn-primary btn-block">Вход</button>
+        <button type="submit" class="btn btn-primary btn-block" data-i18n="login.submit">Вход</button>
       </form>
 
       <div class="demo-accounts rise">
-        <p class="hint">Демо акаунт</p>
+        <p class="hint" data-i18n="login.demoAccount">Демо акаунт</p>
         <div class="demo-list">
-          <button type="button" data-demo-user="operator" data-demo-pass="operator123">Оператор 112</button>
+          <button type="button" data-demo-user="operator" data-demo-pass="operator123" data-i18n="top.operator">Оператор 112</button>
         </div>
       </div>
     </div>
@@ -76,51 +77,52 @@
   <div id="panel" class="panel hidden">
     <header class="topbar">
       <div class="brand">
-        <a class="wordmark" href="/" aria-label="Vigora — начална страница">Vig<em>o</em>ra</a>
-        <span class="brand-role">Оператор 112</span>
+        <a class="wordmark" href="/" aria-label="Vigora — начална страница" data-i18n-attr="aria-label:common.home">Vig<em>o</em>ra</a>
+        <span class="brand-role" data-i18n="top.operator">Оператор 112</span>
       </div>
 
-      <dl class="stats" id="stats" aria-label="Статистика за последните 24 часа">
-        <div class="stat"><dt>Активни</dt><dd id="stat-open">—</dd></div>
-        <div class="stat" id="stat-critical-box"><dt>Критични</dt><dd id="stat-critical">—</dd></div>
-        <div class="stat"><dt>Потвърдени</dt><dd id="stat-confirmed">—</dd></div>
-        <div class="stat"><dt>До потвърждение</dt><dd id="stat-confirm-time">—</dd></div>
-        <div class="stat"><dt>Свободни екипи</dt><dd id="stat-teams">—</dd></div>
-        <div class="stat"><dt>Граждани онлайн</dt><dd id="stat-online">—</dd></div>
+      <dl class="stats" id="stats" aria-label="Статистика за последните 24 часа" data-i18n-attr="aria-label:top.stats">
+        <div class="stat"><dt data-i18n="top.stat.open">Активни</dt><dd id="stat-open">—</dd></div>
+        <div class="stat" id="stat-critical-box"><dt data-i18n="top.stat.critical">Критични</dt><dd id="stat-critical">—</dd></div>
+        <div class="stat"><dt data-i18n="top.stat.confirmed">Потвърдени</dt><dd id="stat-confirmed">—</dd></div>
+        <div class="stat"><dt data-i18n="top.stat.confirmTime">До потвърждение</dt><dd id="stat-confirm-time">—</dd></div>
+        <div class="stat"><dt data-i18n="top.stat.teams">Свободни екипи</dt><dd id="stat-teams">—</dd></div>
+        <div class="stat"><dt data-i18n="top.stat.online">Граждани онлайн</dt><dd id="stat-online">—</dd></div>
       </dl>
 
       <div class="topbar-actions">
+        <div data-lang-switch></div>
         <button type="button" class="theme-toggle" data-theme-toggle aria-label="Светла тема" title="Светла тема">
           <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
           <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         </button>
         <span id="conn" class="conn offline">Свързване…</span>
-        <button type="button" class="btn btn-quiet btn-small" id="reset-demo">Нулирай демото</button>
+        <button type="button" class="btn btn-quiet btn-small" id="reset-demo" data-i18n="top.resetDemo">Нулирай демото</button>
         <span class="profile-slot" data-profile-slot></span>
       </div>
     </header>
 
     <section class="queue" aria-labelledby="queue-title">
       <div class="column-head">
-        <h2 id="queue-title" class="eyebrow">Сигнали по спешност</h2>
+        <h2 id="queue-title" class="eyebrow" data-i18n="o.queue">Сигнали по спешност</h2>
         <span class="column-count" id="queue-count"></span>
       </div>
       <div id="queue-list" class="queue-list"></div>
     </section>
 
-    <section class="map-column" aria-label="Карта">
+    <section class="map-column" aria-label="Карта" data-i18n-attr="aria-label:o.map">
       <div id="map" class="map"></div>
-      <div class="legend" id="legend" aria-label="Легенда"></div>
+      <div class="legend" id="legend" aria-label="Легенда" data-i18n-attr="aria-label:o.legend"></div>
     </section>
 
-    <aside class="detail" aria-label="Детайли за сигнала">
+    <aside class="detail" aria-label="Детайли за сигнала" data-i18n-attr="aria-label:o.detail">
       <div id="detail-body" class="detail-body hidden" aria-live="polite"></div>
       <div class="detail-empty" id="detail-empty">
         <div class="detail-empty-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
         </div>
-        <h2>Изберете сигнал</h2>
-        <p class="hint">Изберете сигнал от списъка вляво или от картата, за да видите подробностите и да изпратите екип.</p>
+        <h2 data-i18n="o.empty.title">Изберете сигнал</h2>
+        <p class="hint" data-i18n="o.empty.text">Изберете сигнал от списъка вляво или от картата, за да видите подробностите и да изпратите екип.</p>
       </div>
     </aside>
   </div>
@@ -128,12 +130,12 @@
   <!-- Demo reset confirmation -->
   <dialog id="reset-dialog" class="confirm" aria-labelledby="reset-title">
     <form method="dialog">
-      <h2 id="reset-title">Нулиране на демото</h2>
-      <p>Всички сигнали, свидетелски отговори и задачи ще бъдат изтрити, а екипите ще станат свободни.
+      <h2 id="reset-title" data-i18n="o.reset.title">Нулиране на демото</h2>
+      <p data-i18n="o.reset.text">Всички сигнали, свидетелски отговори и задачи ще бъдат изтрити, а екипите ще станат свободни.
         Акаунтите остават. Това не може да се отмени.</p>
       <div class="confirm-actions">
-        <button value="cancel" class="btn btn-quiet">Отказ</button>
-        <button value="confirm" class="btn btn-danger" id="reset-confirm">Нулирай</button>
+        <button value="cancel" class="btn btn-quiet" data-i18n="o.cancel">Отказ</button>
+        <button value="confirm" class="btn btn-danger" id="reset-confirm" data-i18n="o.reset.confirm">Нулирай</button>
       </div>
     </form>
   </dialog>
@@ -141,11 +143,11 @@
   <!-- False report confirmation -->
   <dialog id="false-dialog" class="confirm" aria-labelledby="false-title">
     <form method="dialog">
-      <h2 id="false-title">Фалшив сигнал?</h2>
-      <p>Доверието към подателите ще намалее.</p>
+      <h2 id="false-title" data-i18n="o.false.title">Фалшив сигнал?</h2>
+      <p data-i18n="o.false.text">Доверието към подателите ще намалее.</p>
       <div class="confirm-actions">
-        <button value="cancel" class="btn btn-quiet">Отказ</button>
-        <button value="confirm" class="btn btn-danger" id="false-confirm">Фалшив сигнал</button>
+        <button value="cancel" class="btn btn-quiet" data-i18n="o.cancel">Отказ</button>
+        <button value="confirm" class="btn btn-danger" id="false-confirm" data-i18n="o.falseReport">Фалшив сигнал</button>
       </div>
     </form>
   </dialog>
@@ -154,66 +156,68 @@
   <dialog id="replay" class="replay" aria-labelledby="replay-title">
     <div class="replay-head">
       <div class="replay-title">
-        <h2 id="replay-title" class="display">Повторение</h2>
+        <h2 id="replay-title" class="display" data-i18n="rp.title">Повторение</h2>
         <p id="replay-subtitle" class="hint"></p>
       </div>
-      <button type="button" class="detail-close" id="replay-close" aria-label="Затвори повторението">
+      <button type="button" class="detail-close" id="replay-close" aria-label="Затвори повторението" data-i18n-attr="aria-label:rp.close">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
 
-    <div class="replay-controls" role="group" aria-label="Управление на повторението">
+    <div class="replay-controls" role="group" aria-label="Управление на повторението" data-i18n-attr="aria-label:rp.controls">
       <button type="button" class="btn btn-primary replay-play" id="replay-play" aria-label="Пусни">
         <svg class="icon-play" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>
         <svg class="icon-pause" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
       </button>
       <span class="replay-clock" id="replay-clock" aria-live="off">0:00</span>
       <input type="range" id="replay-slider" class="replay-slider" min="0" max="1000" step="1" value="0"
-             aria-label="Време от първия сигнал">
-      <div class="replay-speeds" role="group" aria-label="Скорост">
+             aria-label="Време от първия сигнал" data-i18n-attr="aria-label:rp.slider">
+      <div class="replay-speeds" role="group" aria-label="Скорост" data-i18n-attr="aria-label:rp.speed">
         <button type="button" class="btn btn-small btn-quiet" data-speed="10" aria-pressed="false">×10</button>
         <button type="button" class="btn btn-small btn-quiet" data-speed="30" aria-pressed="true">×30</button>
         <button type="button" class="btn btn-small btn-quiet" data-speed="60" aria-pressed="false">×60</button>
       </div>
-      <button type="button" class="btn btn-small btn-quiet" id="replay-restart">Отначало</button>
+      <button type="button" class="btn btn-small btn-quiet" id="replay-restart" data-i18n="rp.restart">Отначало</button>
     </div>
 
     <div class="replay-body">
       <div class="replay-map-wrap">
         <div id="replay-map" class="replay-map"></div>
-        <p class="replay-map-note hint">Точките на свидетелите са на точното разстояние, но приблизително място.</p>
+        <p class="replay-map-note hint" data-i18n="rp.note">Точките на свидетелите са на точното разстояние, но приблизително място.</p>
       </div>
       <div class="replay-side">
         <dl class="replay-counters">
-          <div><dt>Сигнали</dt><dd id="replay-reports">0</dd></div>
-          <div><dt>Свидетели</dt><dd><span id="replay-yes">0</span> да / <span id="replay-no">0</span> не</dd></div>
-          <div><dt>Статус</dt><dd id="replay-status">—</dd></div>
+          <div><dt data-i18n="rp.reports">Сигнали</dt><dd id="replay-reports">0</dd></div>
+          <div><dt data-i18n="rp.witnesses">Свидетели</dt><dd><span id="replay-yes">0</span> <span data-i18n="rp.yesSlash">да /</span> <span id="replay-no">0</span> <span data-i18n="rp.no">не</span></dd></div>
+          <div><dt data-i18n="rp.status">Статус</dt><dd id="replay-status">—</dd></div>
         </dl>
         <div class="replay-urgency">
           <div class="replay-urgency-head">
-            <span class="replay-urgency-title eyebrow">Спешност</span>
+            <span class="replay-urgency-title eyebrow" data-i18n="rp.urgency">Спешност</span>
             <span id="replay-level" class="pill">—</span>
           </div>
           <svg id="replay-line" class="replay-line" viewBox="0 0 300 120" role="img"
-               aria-label="Как се е променяла спешността"></svg>
+               aria-label="Как се е променяла спешността" data-i18n-attr="aria-label:rp.line"></svg>
         </div>
         <ol id="replay-moments" class="replay-moments"></ol>
       </div>
     </div>
-    <p class="replay-keys hint">Интервал: пусни/спри · ← →: предишен/следващ момент · Esc: затвори</p>
+    <p class="replay-keys hint" data-i18n="rp.keys">Интервал: пусни/спри · ← →: предишен/следващ момент · Esc: затвори</p>
   </dialog>
 
   <!-- Photo, full screen -->
-  <dialog id="photo-view" class="photo-view" aria-label="Снимка">
-    <img id="photo-view-img" alt="Снимка към сигнала">
+  <dialog id="photo-view" class="photo-view" aria-label="Снимка" data-i18n-attr="aria-label:o.photoDialog">
+    <img id="photo-view-img" alt="Снимка към сигнала" data-i18n-attr="alt:o.photoAlt">
     <div id="photo-view-info" class="photo-view-info" hidden></div>
-    <button type="button" class="photo-view-close" aria-label="Затвори">
+    <button type="button" class="photo-view-close" aria-label="Затвори" data-i18n-attr="aria-label:common.close">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
   </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/shared/i18n.js"></script>
+  <script src="texts.js"></script>
   <script src="/shared/vigora.js"></script>
   <script src="/shared/chat.js"></script>
   <script src="/shared/profile.js"></script>

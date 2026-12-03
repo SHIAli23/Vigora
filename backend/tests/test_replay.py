@@ -251,6 +251,11 @@ def old_calculate(incident, avg_trust, now):
     return urgency.Urgency(score=score, level=urgency.level_for(score), breakdown=breakdown)
 
 
+def plain(breakdown):
+    """The breakdown without the keys added for the clients' languages."""
+    return [{"label": part["label"], "points": part["points"]} for part in breakdown]
+
+
 @pytest.mark.parametrize("seed", range(200))
 def test_the_formula_gives_the_same_results_as_before(seed):
     rng = random.Random(seed)
@@ -268,7 +273,7 @@ def test_the_formula_gives_the_same_results_as_before(seed):
     now = created + timedelta(minutes=rng.choice([0, 1, 5, 30, 90]))
     trust = rng.choice([50.0, 20.0, 80.0, 47.0, 100.0])
     new, old = urgency.calculate(incident, trust, now), old_calculate(incident, trust, now)
-    assert (new.score, new.level, new.breakdown) == (old.score, old.level, old.breakdown)
+    assert (new.score, new.level, plain(new.breakdown)) == (old.score, old.level, old.breakdown)
 
 
 def test_the_formula_matches_before_on_real_incidents_with_photos(client):
@@ -282,5 +287,5 @@ def test_the_formula_matches_before_on_real_incidents_with_photos(client):
             trust = reputation.average_trust(incident)
             later = incident.created_at + timedelta(minutes=12)
             new, old = urgency.calculate(incident, trust, later), old_calculate(incident, trust, later)
-        assert (new.score, new.level, new.breakdown) == (old.score, old.level, old.breakdown)
+        assert (new.score, new.level, plain(new.breakdown)) == (old.score, old.level, old.breakdown)
         client.post(f"/api/incidents/{incident_id}/resolve", json={}, headers=auth(login(client, "operator")))

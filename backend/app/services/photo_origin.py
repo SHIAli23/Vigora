@@ -254,6 +254,7 @@ def origin_view(check: PhotoCheck, row: PhotoOrigin | None) -> dict:
     shown = row is not None and origin.key in (GENERATED, ON_THE_SPOT)
     return {
         "name": check.name,
+        "key": origin.key,  # the clients show text and short by this key, in their language
         "level": origin.level,
         "text": origin.text,
         "short": origin.short,

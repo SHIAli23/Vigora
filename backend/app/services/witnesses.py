@@ -131,8 +131,8 @@ def create_requests(
     return created
 
 
-def question_view(request: WitnessRequest) -> dict[str, Any]:
-    """The question as shown to the witness."""
+def question_view(request: WitnessRequest, language: str = "bg") -> dict[str, Any]:
+    """The question as shown to the witness, in their language."""
     incident = request.incident
     incident_type = get_type(incident.type)
     return {
@@ -140,7 +140,7 @@ def question_view(request: WitnessRequest) -> dict[str, Any]:
         "incident_id": incident.id,
         "type": incident.type,
         "type_label": incident_type.label,
-        "question": witness_question_text(incident_type),
+        "question": witness_question_text(incident_type, language),
         "violent": incident_type.violent,
         "distance_m": round(request.distance_m),
         "lat": incident.lat,

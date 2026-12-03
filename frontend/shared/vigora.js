@@ -10,7 +10,11 @@
 (function () {
   "use strict";
 
-  var OFFLINE_MESSAGE = "Няма връзка със сървъра. Проверете интернет връзката и опитайте отново.";
+  // Texts in the current language (shared/i18n.js, loaded before this file).
+  var I18N = window.VigoraI18n;
+  function t(key, params) {
+    return I18N ? I18N.t(key, params) : key;
+  }
   var SOFIA = [42.6977, 23.3219];
   // Report type colors for each theme. The backend sends its own colors in /api/meta; for
   // these keys the frontend uses its palette instead. Each one is set as --type-<key> on <html>
@@ -36,7 +40,6 @@
       style.setProperty("--type-" + key, TYPE_COLORS[key][theme]);
     });
   }
-  var TEAM_LETTERS = { medical: "М", fire: "П", police: "Р" };
 
   function appName() {
     return (document.body && document.body.dataset.app) || "app";
@@ -76,7 +79,7 @@
     if (typeof detail === "string") return detail;
     // FastAPI validation errors are a list of {msg, loc}.
     if (Array.isArray(detail) && detail.length) {
-      return "Невалидни данни: " + detail.map(function (d) { return d.msg; }).join("; ");
+      return t("err.invalid", { details: detail.map(function (d) { return d.msg; }).join("; ") });
     }
     return null;
   }
@@ -104,7 +107,7 @@
         body: body,
       });
     } catch (e) {
-      throw new Error(OFFLINE_MESSAGE);
+      throw new Error(t("err.offline"));
     }
 
     var data = null;
@@ -123,7 +126,7 @@
         setSession(null);
         location.reload();
       }
-      var message = detailText(data && data.detail) || "Грешка от сървъра (" + response.status + ").";
+      var message = detailText(data && data.detail) || t("err.server", { status: String(response.status) });
       var error = new Error(message);
       error.status = response.status;
       error.data = data;
@@ -268,12 +271,13 @@
         var result = await login(username, password);
         if (config.role && result.user.role !== config.role) {
           setSession(null);
-          showError("Този акаунт е за друго приложение.");
+          showError(t("login.otherApp"));
           return;
         }
         if (config.onSuccess) config.onSuccess(result);
       } catch (e) {
-        showError(e.message);
+        // The server's message is in Bulgarian; a wrong password is known by its status.
+        showError(e.status === 401 ? t("login.wrong") : e.message);
       } finally {
         if (submit) submit.disabled = false;
       }
@@ -284,7 +288,7 @@
       var username = (form.elements.username && form.elements.username.value || "").trim();
       var password = form.elements.password ? form.elements.password.value : "";
       if (!username || !password) {
-        showError("Въведете потребителско име и парола.");
+        showError(t("login.missing"));
         return;
       }
       attempt(username, password);
@@ -336,13 +340,13 @@
 
   function timeAgo(value) {
     var seconds = Math.max(0, Math.round((Date.now() - toDate(value).getTime()) / 1000));
-    if (seconds < 45) return "току-що";
+    if (seconds < 45) return t("time.justNow");
     var minutes = Math.round(seconds / 60);
-    if (minutes < 60) return "преди " + minutes + " мин";
+    if (minutes < 60) return t("time.minAgo", { count: minutes });
     var hours = Math.floor(minutes / 60);
-    if (hours < 24) return "преди " + hours + " ч";
+    if (hours < 24) return t("time.hoursAgo", { count: hours });
     var days = Math.floor(hours / 24);
-    return days === 1 ? "преди 1 ден" : "преди " + days + " дни";
+    return t("time.daysAgo", { count: days });
   }
 
   function clock(value) {
@@ -353,13 +357,13 @@
   }
 
   function people(n) {
-    return n === 1 ? "1 човек" : n + " души";
+    return t("unit.people", { count: n });
   }
 
   function formatDistance(meters) {
     if (meters == null || isNaN(meters)) return "";
-    if (meters < 1000) return Math.round(meters / 10) * 10 + " м";
-    return (meters / 1000).toFixed(1) + " км";
+    if (meters < 1000) return t("unit.m", { value: Math.round(meters / 10) * 10 });
+    return t("unit.km", { value: Math.round(meters / 100) / 10 });
   }
 
   // ---------- Push notifications (citizens: witness questions when the app is closed) ----------
@@ -391,7 +395,7 @@
       if (permission === "default" && askPermission) permission = await Notification.requestPermission();
       if (permission !== "granted") {
         if (askPermission && permission === "denied") {
-          toast("Известията са спрени в браузъра. Въпросите ще идват само докато приложението е отворено.");
+          toast(t("push.blocked"));
         }
         return false;
       }
@@ -432,16 +436,16 @@
 
   // The current state, for the profile: { available, on, hint }.
   async function pushState() {
-    if (!pushSupported()) return { available: false, on: false, hint: "Този браузър не поддържа известия." };
+    if (!pushSupported()) return { available: false, on: false, hint: t("push.unsupported") };
     var config;
     try {
       config = await request("/api/push/key");
     } catch (e) {
-      return { available: false, on: false, hint: "Не успяхме да проверим известията." };
+      return { available: false, on: false, hint: t("push.checkFailed") };
     }
-    if (!config.enabled) return { available: false, on: false, hint: "Известията не са включени на този сървър." };
+    if (!config.enabled) return { available: false, on: false, hint: t("push.serverOff") };
     if (Notification.permission === "denied") {
-      return { available: false, on: false, hint: "Спрени са в настройките на браузъра." };
+      return { available: false, on: false, hint: t("push.denied") };
     }
     var subscription = null;
     try {
@@ -454,8 +458,8 @@
       available: true,
       on: Boolean(subscription),
       hint: subscription
-        ? "Включени: въпросите идват и при затворено приложение."
-        : "Изключени: въпросите идват само докато приложението е отворено.",
+        ? t("push.on")
+        : t("push.off"),
     };
   }
 
@@ -466,7 +470,8 @@
   // The choice is remembered in localStorage; without one, the device setting is followed.
 
   var THEME_KEY = "vigora.theme";
-  var THEME_LABELS = { dark: "Светла тема", light: "Тъмна тема" }; // what the button switches to
+  // What the button switches to: in the dark theme it offers the light one.
+  var THEME_LABELS = { dark: "theme.toLight", light: "theme.toDark" };
   var systemLight = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
   var themeListeners = [];
 
@@ -494,11 +499,15 @@
     var meta = document.querySelector('meta[name="theme-color"]');
     var color = meta && meta.getAttribute("data-" + theme);
     if (color) meta.setAttribute("content", color);
-    document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
-      button.setAttribute("aria-label", THEME_LABELS[theme]);
-      button.setAttribute("title", THEME_LABELS[theme]);
-    });
+    labelThemeButtons(theme);
     themeListeners.forEach(function (listener) { listener(theme); });
+  }
+
+  function labelThemeButtons(theme) {
+    document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
+      button.setAttribute("aria-label", t(THEME_LABELS[theme]));
+      button.setAttribute("title", t(THEME_LABELS[theme]));
+    });
   }
 
   function setTheme(theme) {
@@ -701,7 +710,9 @@
   }
 
   function teamIcon(team) {
-    var letter = TEAM_LETTERS[team.kind] || (team.name || "?").charAt(0).toUpperCase();
+    var letter = I18N && I18N.has("teamLetter." + team.kind)
+      ? t("teamLetter." + team.kind)
+      : (team.name || "?").charAt(0).toUpperCase();
     var busy = team.status && team.status !== "available";
     return L.divIcon({
       className: "vigora-icon",
@@ -737,6 +748,12 @@
     connect: connect,
     setupLogin: setupLogin,
     toast: toast,
+    t: t,
+    lang: function () { return I18N ? I18N.lang() : "bg"; },
+    label: function (group, key, fallback) { return I18N ? I18N.label(group, key, fallback) : fallback || key; },
+    formatDate: function (value, options) { return I18N ? I18N.formatDate(value, options) : String(value); },
+    formatNumber: function (value, options) { return I18N ? I18N.formatNumber(value, options) : String(value); },
+    setLanguage: function (lang) { if (I18N) I18N.setLanguage(lang); },
     escapeHtml: escapeHtml,
     timeAgo: timeAgo,
     clock: clock,
@@ -762,6 +779,9 @@
   };
 
   window.Vigora = Vigora;
+
+  // The theme buttons' labels follow the language.
+  document.addEventListener("languagechange", function () { labelThemeButtons(getTheme()); });
 
   // The <head> script already set the theme; this labels the buttons and sets the bar color.
   // Without that script (an older page), the theme is chosen here instead.

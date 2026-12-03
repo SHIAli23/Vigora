@@ -10,7 +10,10 @@
 
   var esc = function (value) { return Vigora.escapeHtml(value); };
 
-  var NAMES = { assistant: "Vigora помощник", operator: "Оператор 112", citizen: "Подател" };
+  var t = function (key, params) { return Vigora.t(key, params); };
+
+  // Who wrote a message, in the current language.
+  var NAMES = { assistant: "chat.assistant", operator: "chat.operator", citizen: "chat.citizen" };
 
   function capitalize(text) {
     text = String(text || "");
@@ -57,7 +60,7 @@
     options = options || {};
     var viewer = options.viewer || "citizen";
     var mine = m.role === viewer;
-    var who = mine ? (viewer === "operator" ? "Вие (112)" : "Вие") : NAMES[m.role] || "";
+    var who = mine ? t(viewer === "operator" ? "chat.youOperator" : "chat.you") : NAMES[m.role] ? t(NAMES[m.role]) : "";
     var classes = "chat-msg role-" + m.role + " kind-" + m.kind + (mine ? " mine" : "") +
       (options.isNew ? " is-new" : "") + (m.local ? " is-sending" : "");
     // Who wrote it: shown for the operator's messages on the citizen's screen and for everyone
@@ -67,7 +70,7 @@
       ? '<span class="chat-who">' + esc(who) + "</span>"
       : '<span class="sr-only">' + esc(who) + ": </span>";
     var model = m.understood_label
-      ? ' <span class="chat-model" title="Разбрано от автоматичния анализ">' + esc(m.understood_label) + "</span>"
+      ? ' <span class="chat-model" title="' + esc(t("chat.understood")) + '">' + esc(m.understood_label) + "</span>"
       : "";
     var time = m.created_at ? '<time class="chat-time">' + Vigora.clock(m.created_at) + "</time>" : "";
     var body;
@@ -77,8 +80,8 @@
         '<div class="chat-notice" role="' + (viewer === "citizen" ? "alert" : "note") + '">' +
         '<p class="chat-notice-text">' + esc(m.text) + "</p>" +
         (viewer === "citizen"
-          ? '<a class="btn btn-danger chat-call" href="tel:112">Обадете се на 112</a>'
-          : '<p class="chat-notice-note">Показано на подателя: бутон за обаждане на 112.</p>') +
+          ? '<a class="btn btn-danger chat-call" href="tel:112">' + esc(t("chat.call112")) + "</a>"
+          : '<p class="chat-notice-note">' + esc(t("chat.noticeShown")) + "</p>") +
         "</div>";
       return '<div class="' + classes + '" data-id="' + m.id + '">' + label + body +
         '<span class="chat-meta">' + time + model + "</span></div>";
@@ -99,14 +102,14 @@
               '" data-reply-option="' + esc(o.key) + '" aria-describedby="' + qid + '">' + esc(capitalize(o.label)) + "</button>";
           }).join("") + "</div>";
       } else if (options.waiting && viewer === "operator") {
-        replies = '<p class="chat-options"><span class="pill pill-blue">чака отговор</span> ' +
+        replies = '<p class="chat-options"><span class="pill pill-blue">' + esc(t("chat.waiting")) + "</span> " +
           esc((m.options || []).map(function (o) { return o.label; }).join(" · ")) + "</p>";
       }
       body = '<div class="chat-bubble"><p id="' + qid + '">' + esc(m.text) + "</p></div>" + replies;
     } else if (m.kind === "advice") {
       // Short first-aid advice from the assistant: always with the reminder that 112 leads.
       body = '<div class="chat-bubble chat-advice"><p>' + esc(m.text) + "</p>" +
-        '<p class="chat-advice-note">Общи насоки. Следвайте указанията на 112.</p></div>';
+        '<p class="chat-advice-note">' + esc(t("chat.adviceNote")) + "</p></div>";
     } else {
       var text = m.kind === "answer" && m.role === "citizen" ? capitalize(m.text) : m.text;
       body = '<div class="chat-bubble"><p>' + esc(text) + "</p></div>";
@@ -115,7 +118,7 @@
     var mark = m.role === "assistant" ? MARK : "";
     return '<div class="' + classes + '" data-id="' + m.id + '">' + label +
       '<div class="chat-row">' + mark + '<div class="chat-content">' + body + "</div></div>" +
-      '<span class="chat-meta">' + (m.local ? "изпраща се…" : time) + model + "</span></div>";
+      '<span class="chat-meta">' + (m.local ? esc(t("chat.sending")) : time) + model + "</span></div>";
   }
 
   // Scroll a list to its newest message; smooth unless the person asked for less motion.

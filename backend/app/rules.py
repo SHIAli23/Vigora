@@ -138,8 +138,32 @@ def get_type(key: str) -> IncidentType:
     return INCIDENT_TYPES[key]
 
 
-def witness_question_text(incident_type: IncidentType) -> str:
+# The same in English, by type key (the clients translate the labels themselves, by key).
+LABELS_EN = {
+    "medical": "Medical emergency",
+    "fire": "Fire",
+    "violence": "Robbery / violence",
+    "accident": "Accident",
+    "suspicious": "Suspicious activity",
+    "other": "Other",
+}
+WITNESS_QUESTIONS_EN = {
+    "medical": "Do you see a person who needs medical help?",
+    "fire": "Do you see smoke or fire?",
+    "violence": "Do you see a fight, robbery or attack?",
+    "accident": "Do you see a road accident?",
+    "suspicious": "Do you notice suspicious activity nearby?",
+    "other": "Do you see a problem at this place?",
+}
+
+
+def witness_question_text(incident_type: IncidentType, language: str = "bg") -> str:
     """Build the question shown to a nearby citizen, with a safety warning for violent types."""
+    if language == "en":
+        warning = "Don't go near! " if incident_type.violent else ""
+        label = LABELS_EN.get(incident_type.key, incident_type.label).lower()
+        question = WITNESS_QUESTIONS_EN.get(incident_type.key, incident_type.witness_question)
+        return f"{warning}A report was sent nearby: {label}. From a safe place: {question}"
     warning = "Не се приближавайте! " if incident_type.violent else ""
     return (
         f"{warning}Наблизо е подаден сигнал: {incident_type.label.lower()}. "

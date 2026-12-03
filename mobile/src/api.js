@@ -3,6 +3,8 @@
 import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 
+import * as i18n from "./i18n";
+
 const SESSION_KEY = "vigora.citizen.session";
 const SERVER_KEY = "vigora.citizen.server";
 const DEFAULT_PORT = 8000;
@@ -84,7 +86,7 @@ function detailText(detail) {
   if (typeof detail === "string") return detail;
   // FastAPI validation errors are a list of {msg, loc}.
   if (Array.isArray(detail) && detail.length) {
-    return "Невалидни данни: " + detail.map((d) => d.msg).join("; ");
+    return i18n.t("err.invalid", { details: detail.map((d) => d.msg).join("; ") });
   }
   return null;
 }
@@ -106,7 +108,7 @@ export async function request(path, options = {}) {
   try {
     response = await fetch(getServer() + path, { method: options.method || "GET", headers, body });
   } catch (e) {
-    throw new Error("Няма връзка със сървъра " + getServer() + ".");
+    throw new Error(i18n.t("m.err.noServer", { server: getServer() }));
   }
 
   let data = null;
@@ -121,8 +123,11 @@ export async function request(path, options = {}) {
       await setSession(null);
       if (onExpired) onExpired();
     }
+    // Too many attempts: in the app's language. Other server messages are shown as they come.
     const error = new Error(
-      detailText(data && data.detail) || "Грешка от сървъра (" + response.status + ")."
+      response.status === 429
+        ? i18n.t("err.tooMany")
+        : detailText(data && data.detail) || i18n.t("err.server", { status: response.status })
     );
     error.status = response.status;
     throw error;
@@ -135,7 +140,7 @@ const APP_ROLES = ["citizen", "operator"];
 
 function checkRole(result) {
   if (!APP_ROLES.includes(result.user.role)) {
-    throw new Error("Този акаунт е за друго приложение.");
+    throw new Error(i18n.t("login.otherApp"));
   }
   return result;
 }
@@ -155,6 +160,32 @@ export async function register(fullName, username, password) {
   });
   await setSession(result);
   return result;
+}
+
+// ---------- Language ----------
+
+// After a login: the phone and the profile agree on the language. No choice on this phone yet:
+// the profile's language is used. A choice made on this phone that the profile does not have
+// yet: it is saved in the profile, so the server writes in it too.
+export async function syncLanguage() {
+  try {
+    const profile = await request("/api/me/profile");
+    const saved = profile?.settings?.language;
+    const mine = i18n.chosen();
+    if (!mine) {
+      if (i18n.LANGS.includes(saved)) await i18n.setLanguage(saved);
+    } else if (mine !== saved) {
+      await request("/api/me/settings", { method: "PATCH", json: { language: mine } });
+      i18n.languageSaved();
+    }
+  } catch (e) {
+    /* tried again on the next start */
+  }
+}
+
+// Saved in the profile when the language is switched on the phone.
+export async function saveLanguage(language) {
+  return request("/api/me/settings", { method: "PATCH", json: { language } });
 }
 
 // ---------- Reference data ----------

@@ -27,7 +27,8 @@ LEVELS = [(90, "critical"), (65, "high"), (40, "medium"), (0, "low")]
 class Urgency:
     score: int
     level: str
-    # Each item is {"label": str, "points": int}.
+    # Each item is {"label": str, "points": int, "key": str, "params": dict}: the Bulgarian label
+    # and, for the clients, the reason's key and its values, so they can show it in any language.
     breakdown: list[dict] = field(default_factory=list)
 
 
@@ -77,14 +78,15 @@ def calculate(incident: Incident, avg_trust: float, now: datetime) -> Urgency:
 
 def calculate_snapshot(snap: UrgencySnapshot, avg_trust: float, now: datetime) -> Urgency:
     """The formula itself, on a snapshot of the facts."""
-    parts: list[tuple[str, float]] = []
+    # (label, points, key, params)
+    parts: list[tuple[str, float, str, dict]] = []
     incident_type = get_type(snap.type)
 
-    parts.append((f"Тип: {incident_type.label}", incident_type.base_score))
+    parts.append((f"Тип: {incident_type.label}", incident_type.base_score, "type", {"type": snap.type}))
 
     people = snap.people_affected
     if people > 0:
-        parts.append((f"Засегнати хора: {people}", PER_PERSON * min(people, MAX_PEOPLE)))
+        parts.append((f"Засегнати хора: {people}", PER_PERSON * min(people, MAX_PEOPLE), "people", {"count": people}))
 
     confirmations = max(snap.reports_count - 1, 0) + snap.witness_yes
     if confirmations > 0:
@@ -92,6 +94,8 @@ def calculate_snapshot(snap: UrgencySnapshot, avg_trust: float, now: datetime) -
             (
                 f"Потвърждения: {confirmations}",
                 PER_CONFIRMATION * min(confirmations, MAX_CONFIRMATIONS),
+                "confirmations",
+                {"count": confirmations},
             )
         )
 
@@ -100,25 +104,28 @@ def calculate_snapshot(snap: UrgencySnapshot, avg_trust: float, now: datetime) -
         # (saved before checks existed) count as not suspicious.
         levels = snap.photo_levels
         if levels and all(level == LEVEL_WARNING for level in levels):
-            parts.append(("Снимката е съмнителна", 0))
+            parts.append(("Снимката е съмнителна", 0, "photoSuspicious", {}))
         else:
-            parts.append(("Има снимка", PHOTO_BONUS))
+            parts.append(("Има снимка", PHOTO_BONUS, "photo", {}))
 
     # Waiting adds points only until an operator acts on the incident.
     if snap.status == STATUS_NEW and snap.created_at is not None:
         minutes = max((now - snap.created_at).total_seconds() / 60, 0)
         wait_points = min(minutes * PER_MINUTE_WAITING, MAX_WAIT_POINTS)
         if wait_points >= 1:
-            parts.append((f"Чака {int(minutes)} мин", wait_points))
+            parts.append((f"Чака {int(minutes)} мин", wait_points, "waiting", {"minutes": int(minutes)}))
 
     denials = snap.witness_no
     if denials > 0:
-        parts.append((f"Отхвърляния от свидетели: {denials}", -PER_DENIAL * denials))
+        parts.append((f"Отхвърляния от свидетели: {denials}", -PER_DENIAL * denials, "denials", {"count": denials}))
 
     trust_points = (avg_trust - 50) / TRUST_DIVISOR
     if abs(trust_points) >= 1:
-        parts.append(("Репутация на подателите", trust_points))
+        parts.append(("Репутация на подателите", trust_points, "trust", {}))
 
-    score = max(round(sum(points for _, points in parts)), 0)
-    breakdown = [{"label": label, "points": round(points)} for label, points in parts]
+    score = max(round(sum(part[1] for part in parts)), 0)
+    breakdown = [
+        {"label": label, "points": round(points), "key": key, "params": params}
+        for label, points, key, params in parts
+    ]
     return Urgency(score=score, level=level_for(score), breakdown=breakdown)

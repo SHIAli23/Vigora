@@ -303,6 +303,66 @@ html[data-theme="light"] .theme-toggle .icon-moon {
   right: 14px;
 }
 
+/* ---------- Language switch ---------- */
+
+/* <div data-lang-switch></div>: i18n.js draws "BG | EN" in it, the language in use pressed. */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tint-base) 3%, transparent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.lang-switch button {
+  min-width: 36px;
+  height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s;
+}
+
+.lang-switch button:hover {
+  color: var(--ink);
+}
+
+.lang-switch button[aria-pressed="true"] {
+  background: var(--orange-soft);
+  color: var(--orange-bright);
+}
+
+.lang-switch button:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 1px;
+}
+
+.lang-switch span {
+  color: var(--line-strong);
+  user-select: none;
+}
+
+html[data-theme="light"] .lang-switch button[aria-pressed="true"] {
+  color: var(--orange-deep);
+}
+
+/* On the login screens: next to the theme button. */
+.login-card > .lang-switch {
+  position: absolute;
+  top: 14px;
+  right: 58px;
+}
+
 *,
 *::before,
 *::after {

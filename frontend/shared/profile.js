@@ -1,6 +1,6 @@
 /* The profile and settings, shared by the citizen app, the team app and the operator panel.
  *
- * Each page has an element with data-profile-slot in its top bar; the "Профил" button (the
+ * Each page has an element with data-profile-slot in its top bar; the profile button (the
  * user's initials in a circle) goes there. The profile is a full-height sheet on phones and a
  * tall card on a computer; with { panel: true } (the operator panel) it is a panel on the right
  * that leaves the queue in view.
@@ -14,117 +14,113 @@
 (function () {
   "use strict";
 
-  var ROLE_LABELS = { citizen: "Гражданин", operator: "Оператор 112", team: "Екип" };
+  var t = function (key, params) { return Vigora.t(key, params); };
   var PASSWORD_MIN = 8;
 
   var CLOSE_ICON =
     '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" ' +
     'stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
-  function setting(id, title, hint) {
+  // Texts are given by key (data-i18n), so they follow the language.
+  function setting(id, titleKey, hintKey) {
     return (
       '<label class="setting" for="' + id + '" id="' + id + '-row">' +
-      '<span class="setting-text"><span class="setting-title">' + title + "</span>" +
-      '<span class="setting-hint" id="' + id + '-hint">' + hint + "</span></span>" +
+      '<span class="setting-text"><span class="setting-title" data-i18n="' + titleKey + '"></span>' +
+      '<span class="setting-hint" id="' + id + '-hint"' + (hintKey ? ' data-i18n="' + hintKey + '"' : "") + "></span></span>" +
       '<input type="checkbox" role="switch" class="toggle" id="' + id + '" aria-describedby="' + id + '-hint">' +
       "</label>"
     );
   }
 
-  function choice(name, value, label, disabled) {
+  // langAttr: the language of the label itself, e.g. "English" is always English.
+  function choice(name, value, labelKey, langAttr) {
     return (
-      '<label class="choice"><input type="radio" name="' + name + '" value="' + value + '"' +
-      (disabled ? " disabled" : "") + "><span>" + label + "</span></label>"
+      '<label class="choice"><input type="radio" name="' + name + '" value="' + value + '">' +
+      "<span" + (langAttr ? ' lang="' + langAttr + '"' : "") + ' data-i18n="' + labelKey + '"></span></label>'
     );
   }
 
   var HTML =
     '<div class="profile-layout">' +
     '<header class="profile-bar">' +
-    '<p class="eyebrow">Профил</p>' +
-    '<button type="button" class="profile-close" data-profile-close aria-label="Затвори профила">' + CLOSE_ICON + "</button>" +
+    '<p class="eyebrow" data-i18n="profile.title"></p>' +
+    '<button type="button" class="profile-close" data-profile-close data-i18n-attr="aria-label:profile.close">' + CLOSE_ICON + "</button>" +
     "</header>" +
     '<div class="profile-body">' +
     '<div class="profile-hero">' +
     '<span class="avatar avatar-lg" id="profile-avatar" aria-hidden="true"></span>' +
-    '<div class="profile-hero-text"><h2 id="profile-title" class="profile-name display">Профил</h2>' +
+    '<div class="profile-hero-text"><h2 id="profile-title" class="profile-name display"></h2>' +
     '<p class="hint" id="profile-sub"></p></div>' +
     "</div>" +
     '<p id="profile-error" class="error-text hidden" role="alert"></p>' +
 
     // 01 Account
     '<section class="profile-section" aria-labelledby="account-title">' +
-    '<h3 class="eyebrow profile-step" id="account-title"><span class="profile-num">01</span>Акаунт</h3>' +
+    '<h3 class="eyebrow profile-step" id="account-title"><span class="profile-num">01</span><span data-i18n="profile.account"></span></h3>' +
     '<dl class="profile-facts">' +
-    '<div><dt>Име</dt><dd id="profile-name">—</dd></div>' +
-    '<div><dt>Потребителско име</dt><dd id="profile-username">—</dd></div>' +
-    '<div><dt>Роля</dt><dd id="profile-role">—</dd></div>' +
-    '<div><dt>Член от</dt><dd id="profile-since">—</dd></div>' +
+    '<div><dt data-i18n="profile.name"></dt><dd id="profile-name">—</dd></div>' +
+    '<div><dt data-i18n="profile.username"></dt><dd id="profile-username">—</dd></div>' +
+    '<div><dt data-i18n="profile.role"></dt><dd id="profile-role">—</dd></div>' +
+    '<div><dt data-i18n="profile.since"></dt><dd id="profile-since">—</dd></div>' +
     "</dl></section>" +
 
     // 02 Activity (citizens)
     '<section class="profile-section hidden" aria-labelledby="activity-title" id="activity-section">' +
-    '<h3 class="eyebrow profile-step" id="activity-title"><span class="profile-num">02</span>Активност</h3>' +
+    '<h3 class="eyebrow profile-step" id="activity-title"><span class="profile-num">02</span><span data-i18n="profile.activity"></span></h3>' +
     '<div class="activity-grid">' +
-    '<div class="activity-stat"><strong class="display" id="act-sent">0</strong><span>изпратени сигнала</span></div>' +
-    '<div class="activity-stat"><strong class="display" id="act-confirmed">0</strong><span>потвърдени от други</span></div>' +
-    '<div class="activity-stat"><strong class="display" id="act-answers">0</strong><span>отговора като свидетел</span></div>' +
+    '<div class="activity-stat"><strong class="display" id="act-sent">0</strong><span data-i18n="profile.sent"></span></div>' +
+    '<div class="activity-stat"><strong class="display" id="act-confirmed">0</strong><span data-i18n="profile.confirmed"></span></div>' +
+    '<div class="activity-stat"><strong class="display" id="act-answers">0</strong><span data-i18n="profile.answers"></span></div>' +
     "</div>" +
-    '<p class="last-report" id="act-last">Още нямате сигнали.</p>' +
+    '<p class="last-report" id="act-last"></p>' +
     "</section>" +
 
     // 03 Settings
     '<section class="profile-section" aria-labelledby="settings-title">' +
-    '<h3 class="eyebrow profile-step" id="settings-title"><span class="profile-num" data-num="settings">03</span>Настройки</h3>' +
-    '<fieldset class="choice-group"><legend>Тема</legend><div class="choice-row">' +
-    choice("theme-choice", "dark", "Тъмна") +
-    choice("theme-choice", "light", "Светла") +
-    choice("theme-choice", "system", "Като устройството") +
+    '<h3 class="eyebrow profile-step" id="settings-title"><span class="profile-num" data-num="settings">03</span><span data-i18n="profile.settings"></span></h3>' +
+    '<fieldset class="choice-group"><legend data-i18n="profile.theme"></legend><div class="choice-row">' +
+    choice("theme-choice", "dark", "profile.theme.dark") +
+    choice("theme-choice", "light", "profile.theme.light") +
+    choice("theme-choice", "system", "profile.theme.system") +
     "</div></fieldset>" +
     '<div class="setting-list">' +
-    setting("set-notify", "Известия", "Проверяваме…") +
-    setting(
-      "set-witness",
-      "Искам да получавам въпроси като свидетел",
-      "Да ви питаме дали виждате нещо, когато наблизо има нов сигнал."
-    ) +
-    setting("set-text", "По-голям текст", "Целият текст става с около 12% по-едър.") +
-    setting("set-motion", "По-малко движение", "Без анимации. Включено, ако устройството го иска.") +
+    setting("set-notify", "profile.notify", null) +
+    setting("set-witness", "profile.witness", "profile.witness.hint") +
+    setting("set-text", "profile.large", "profile.large.hint") +
+    setting("set-motion", "profile.motion", "profile.motion.hint") +
     "</div>" +
-    '<fieldset class="choice-group" aria-describedby="language-note">' +
-    '<legend>Език <span class="soon" id="language-note">скоро</span></legend><div class="choice-row">' +
-    choice("language", "bg", "Български", true) +
-    choice("language", "en", "English", true) +
+    '<fieldset class="choice-group"><legend data-i18n="profile.language"></legend><div class="choice-row">' +
+    choice("language", "bg", "lang.bg", "bg") +
+    choice("language", "en", "lang.en", "en") +
     "</div></fieldset>" +
     '<p class="hint settings-status" id="settings-status" role="status" aria-live="polite"></p>' +
     "</section>" +
 
     // 04 Security
     '<section class="profile-section" aria-labelledby="security-title">' +
-    '<h3 class="eyebrow profile-step" id="security-title"><span class="profile-num" data-num="security">04</span>Сигурност</h3>' +
+    '<h3 class="eyebrow profile-step" id="security-title"><span class="profile-num" data-num="security">04</span><span data-i18n="profile.security"></span></h3>' +
     '<form id="password-form" class="password-form" novalidate>' +
-    '<div class="field"><label for="pw-current">Текуща парола</label>' +
+    '<div class="field"><label for="pw-current" data-i18n="profile.pw.current"></label>' +
     '<input id="pw-current" type="password" autocomplete="current-password" maxlength="100" aria-describedby="pw-current-error">' +
     '<p class="field-error hidden" id="pw-current-error"></p></div>' +
-    '<div class="field"><label for="pw-new">Нова парола</label>' +
+    '<div class="field"><label for="pw-new" data-i18n="profile.pw.new"></label>' +
     '<input id="pw-new" type="password" autocomplete="new-password" maxlength="100" aria-describedby="pw-new-help pw-new-error">' +
-    '<span class="hint" id="pw-new-help">Поне 8 знака, различна от текущата.</span>' +
+    '<span class="hint" id="pw-new-help" data-i18n="profile.pw.newHint"></span>' +
     '<p class="field-error hidden" id="pw-new-error"></p></div>' +
-    '<div class="field"><label for="pw-repeat">Повторете новата парола</label>' +
+    '<div class="field"><label for="pw-repeat" data-i18n="profile.pw.repeat"></label>' +
     '<input id="pw-repeat" type="password" autocomplete="new-password" maxlength="100" aria-describedby="pw-repeat-error">' +
     '<p class="field-error hidden" id="pw-repeat-error"></p></div>' +
     '<p class="error-text hidden" id="pw-error" role="alert"></p>' +
-    '<p class="pw-done hidden" id="pw-done" role="status">Паролата е сменена.</p>' +
-    '<button type="submit" class="btn btn-primary btn-block" id="pw-submit">Смени паролата</button>' +
+    '<p class="pw-done hidden" id="pw-done" role="status" data-i18n="profile.pw.done"></p>' +
+    '<button type="submit" class="btn btn-primary btn-block" id="pw-submit" data-i18n="profile.pw.submit"></button>' +
     "</form>" +
-    '<button type="button" class="btn btn-outline btn-block logout-btn" id="logout">Изход от профила</button>' +
+    '<button type="button" class="btn btn-outline btn-block logout-btn" id="logout" data-i18n="profile.logout"></button>' +
     "</section>" +
 
     // Privacy
     '<section class="privacy-note" aria-labelledby="privacy-title">' +
-    '<h3 class="eyebrow" id="privacy-title">Поверителност</h3>' +
-    "<p>Местоположението ви се използва само докато приложението е отворено и не се запазва. " +
-    "Снимките остават на нашия сървър.</p>" +
+    '<h3 class="eyebrow" id="privacy-title" data-i18n="profile.privacy"></h3>' +
+    '<p data-i18n="profile.privacy.text"></p>' +
     "</section>" +
     "</div></div>";
 
@@ -132,6 +128,7 @@
   var sheet = null;
   var button = null;
   var profileSettings = null; // { witness_questions, language } from the server
+  var lastProfile = null; // drawn again when the language changes
   var profileRequest = 0;
   var statusTimer = null;
   var listeners = [];
@@ -156,10 +153,7 @@
   }
 
   function formatDate(value) {
-    if (!value) return "—";
-    var date = new Date(value);
-    if (isNaN(date)) return "—";
-    return date.toLocaleDateString("bg-BG", { day: "numeric", month: "long", year: "numeric" });
+    return (value && Vigora.formatDate(value)) || "—";
   }
 
   function setText(id, value) {
@@ -213,8 +207,9 @@
   function renderSettings() {
     var settings = getSettings();
     $("set-witness").checked = settings.witness_questions;
+    // The language in use (this browser's choice can differ from the saved setting).
     sheet.querySelectorAll('input[name="language"]').forEach(function (input) {
-      input.checked = input.value === settings.language;
+      input.checked = input.value === Vigora.lang();
     });
   }
 
@@ -228,13 +223,17 @@
   }
 
   function roleLabel(profile) {
-    if (profile.role === "team" && profile.team_name) return "Екип: " + profile.team_name;
-    return ROLE_LABELS[profile.role] || profile.role;
+    if (profile.role === "team" && profile.team_name) return t("role.teamNamed", { name: profile.team_name });
+    return Vigora.label("role", profile.role, profile.role);
   }
 
-  function renderProfile(profile) {
+  function renderProfile(profile, redraw) {
+    lastProfile = profile;
     setText("profile-title", profile.full_name || profile.username);
-    setText("profile-sub", profile.team_kind_label || "@" + profile.username);
+    setText(
+      "profile-sub",
+      profile.team_kind ? Vigora.label("teamKind", profile.team_kind, profile.team_kind_label) : "@" + profile.username
+    );
     setText("profile-name", profile.full_name || "—");
     setText("profile-username", profile.username);
     setText("profile-role", roleLabel(profile));
@@ -248,18 +247,33 @@
       var last = activity.last_report;
       var line = $("act-last");
       if (last) {
+        // The type and status by their keys, so they follow the language.
         line.innerHTML =
-          '<span class="eyebrow-inline">Последен сигнал</span>' +
-          "<b>" + Vigora.escapeHtml(last.type_label) + "</b> · " +
-          Vigora.escapeHtml(last.status_label) + " · " +
+          '<span class="eyebrow-inline">' + Vigora.escapeHtml(t("profile.lastReport")) + "</span>" +
+          "<b>" + Vigora.escapeHtml(Vigora.label("type", last.type, last.type_label)) + "</b> · " +
+          Vigora.escapeHtml(Vigora.label("status", last.status, last.status_label)) + " · " +
           Vigora.escapeHtml(Vigora.timeAgo(last.created_at));
       } else {
-        line.textContent = "Още нямате сигнали.";
+        line.textContent = t("profile.noReports");
       }
     }
+    if (redraw) return;
     profileSettings = profile.settings;
     renderSettings();
     emit();
+    // The saved language is used when nothing was chosen on this browser. A choice made on this
+    // browser (for example on the start page before logging in) wins and is saved in the profile,
+    // so the texts the server writes come in the same language.
+    var saved = profile.settings && profile.settings.language;
+    if (saved && window.VigoraI18n) {
+      if (!VigoraI18n.chosen()) {
+        VigoraI18n.fromProfile(saved);
+      } else if (VigoraI18n.chosen() !== saved) {
+        saveSettings({ language: VigoraI18n.chosen() }).then(function () {
+          document.dispatchEvent(new CustomEvent("languagesaved", { detail: { lang: VigoraI18n.lang() } }));
+        });
+      }
+    }
   }
 
   // ---------- Server ----------
@@ -283,7 +297,7 @@
     try {
       profileSettings = await Vigora.request("/api/me/settings", { method: "PATCH", json: change });
       renderSettings();
-      showStatus("Запазено.");
+      showStatus(t("profile.saved"));
       emit();
       return true;
     } catch (e) {
@@ -300,10 +314,11 @@
     var toggle = $("set-notify");
     var hint = $("set-notify-hint");
     toggle.disabled = true;
+    if (!hint.textContent) hint.textContent = t("profile.checking");
     if (!isCitizen()) {
       // Only citizens get notifications: the witness questions.
       toggle.checked = false;
-      hint.textContent = "Известия получават гражданите за въпросите като свидетел.";
+      hint.textContent = t("push.staff");
       return;
     }
     var state = await Vigora.push.state();
@@ -337,10 +352,10 @@
     var errors = {};
     var current = field("current").value;
     var next = field("new").value;
-    if (!current) errors.current = "Въведете текущата си парола.";
-    if (next.length < PASSWORD_MIN) errors.new = "Новата парола трябва да е поне " + PASSWORD_MIN + " знака.";
-    else if (current && next === current) errors.new = "Новата парола трябва да е различна от текущата.";
-    if (!errors.new && field("repeat").value !== next) errors.repeat = "Паролите не съвпадат.";
+    if (!current) errors.current = t("profile.pw.needCurrent");
+    if (next.length < PASSWORD_MIN) errors.new = t("profile.pw.short", { min: PASSWORD_MIN });
+    else if (current && next === current) errors.new = t("profile.pw.same");
+    if (!errors.new && field("repeat").value !== next) errors.repeat = t("profile.pw.mismatch");
     return errors;
   }
 
@@ -357,7 +372,7 @@
     }
     var submit = $("pw-submit");
     submit.disabled = true;
-    submit.textContent = "Смяна…";
+    submit.textContent = t("profile.pw.busy");
     try {
       await Vigora.request("/api/me/password", {
         method: "POST",
@@ -366,19 +381,17 @@
       $("password-form").reset();
       $("pw-done").classList.remove("hidden");
     } catch (e) {
-      if (e.status === 400 && /текущата парола/i.test(e.message)) {
-        setFieldError("current", e.message + ".");
+      // Length and sameness are checked above, so a 400 here means the current password is wrong.
+      if (e.status === 400) {
+        setFieldError("current", t("profile.pw.wrongCurrent"));
         field("current").focus();
-      } else if (e.status === 400) {
-        setFieldError("new", e.message + ".");
-        field("new").focus();
       } else {
-        $("pw-error").textContent = e.message;
+        $("pw-error").textContent = e.status === 429 ? t("err.tooMany") : e.message;
         $("pw-error").classList.remove("hidden");
       }
     } finally {
       submit.disabled = false;
-      submit.textContent = "Смени паролата";
+      submit.textContent = t("profile.pw.submit");
     }
   }
 
@@ -416,8 +429,9 @@
     button.type = "button";
     button.className = "avatar avatar-btn";
     button.id = "profile-open";
-    button.setAttribute("aria-label", "Профил");
-    button.setAttribute("title", "Профил");
+    button.setAttribute("data-i18n-attr", "aria-label:profile.title,title:profile.title");
+    button.setAttribute("aria-label", t("profile.title"));
+    button.setAttribute("title", t("profile.title"));
     button.setAttribute("aria-haspopup", "dialog");
     button.setAttribute("aria-expanded", "false");
     button.innerHTML = '<span aria-hidden="true"></span>';
@@ -429,6 +443,7 @@
     sheet.setAttribute("aria-labelledby", "profile-title");
     sheet.innerHTML = HTML;
     document.body.appendChild(sheet);
+    if (window.VigoraI18n) VigoraI18n.apply(sheet);
 
     button.addEventListener("click", function () {
       if (sheet.open) close();
@@ -455,6 +470,7 @@
     $("logout").addEventListener("click", function () {
       close();
       profileSettings = null;
+      lastProfile = null;
       profileRequest++;
     });
 
@@ -465,7 +481,7 @@
       if (toggle.checked) await Vigora.push.enable(true);
       else await Vigora.push.disable();
       await renderNotifications();
-      showStatus("Запазено.");
+      showStatus(t("profile.saved"));
     });
 
     $("set-witness").addEventListener("change", function () {
@@ -474,28 +490,45 @@
 
     $("set-text").addEventListener("change", function () {
       Vigora.setLargeText($("set-text").checked);
-      showStatus("Запазено.");
+      showStatus(t("profile.saved"));
     });
 
     $("set-motion").addEventListener("change", function () {
       Vigora.setLessMotion($("set-motion").checked);
-      showStatus("Запазено.");
+      showStatus(t("profile.saved"));
     });
 
     sheet.querySelectorAll('input[name="theme-choice"]').forEach(function (input) {
       input.addEventListener("change", function () {
         if (!input.checked) return;
         Vigora.setThemeChoice(input.value);
-        showStatus("Запазено.");
+        showStatus(t("profile.saved"));
       });
     });
 
-    // The English version comes later, so the choice is shown but disabled; the code already
-    // saves it, ready for when the buttons are turned on.
+    // The language: switched at once; the "languagechange" handler below saves it.
     sheet.querySelectorAll('input[name="language"]').forEach(function (input) {
       input.addEventListener("change", function () {
-        if (input.checked) saveSettings({ language: input.value });
+        if (input.checked) Vigora.setLanguage(input.value);
       });
+    });
+
+    // Any switch by the person (here or the "BG | EN" buttons) is saved in the profile too when
+    // logged in; the texts drawn by this file are drawn again.
+    // "languagesaved" follows once the server knows the choice, so the apps can load the texts
+    // the server writes (the guide, the chat) in the new language.
+    document.addEventListener("languagechange", function (event) {
+      var lang = event.detail && event.detail.lang;
+      var saved = Promise.resolve();
+      if (event.detail && event.detail.byUser && Vigora.session && lang && getSettings().language !== lang) {
+        saved = saveSettings({ language: lang });
+      }
+      saved.then(function () {
+        document.dispatchEvent(new CustomEvent("languagesaved", { detail: { lang: lang } }));
+      });
+      renderSettings();
+      if (lastProfile) renderProfile(lastProfile, true);
+      if (sheet.open) renderNotifications();
     });
 
     // The theme button in the top bar changes the theme too; keep the choice in step.

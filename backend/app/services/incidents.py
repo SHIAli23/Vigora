@@ -23,7 +23,7 @@ from app.models import (
     User,
 )
 from app.rules import TEAM_KIND_LABELS, get_type
-from app.services import photo_model, photo_origin, reputation, urgency
+from app.services import event_keys, photo_model, photo_origin, reputation, urgency
 from app.services.dedup import find_matching_incident
 from app.services.photo_check import LEVEL_WARNING
 from app.services.photos import incident_photo_checks, photo_check_view
@@ -277,8 +277,11 @@ def incident_detail(incident: Incident, now: datetime) -> dict[str, Any]:
         for row in photo_model.incident_photo_analyses(incident)
     ]
     detail["photo_origin"] = photo_origin.incident_photo_origins(incident)
+    # A team's status line names a team that was assigned earlier in the same history.
+    team_names = [e.text.removeprefix("Назначен: ") for e in incident.events if e.text.startswith("Назначен: ")]
     detail["events"] = [
-        {"text": event.text, "created_at": iso(event.created_at)} for event in incident.events
+        {"text": event.text, "created_at": iso(event.created_at), **event_keys.describe(event.text, team_names)}
+        for event in incident.events
     ]
     return detail
 

@@ -9,9 +9,17 @@ from typing import Any
 
 from fastapi import WebSocket
 
-from app.models import CITIZEN, OPERATOR
-from app.services import push
+from app.models import CITIZEN, LANGUAGES, OPERATOR
+from app.services import language, push
 from app.services.witnesses import LocationStore
+
+
+class PerLanguage(dict):
+    """One payload per language ("bg", "en"): each connection gets the one of its user's language."""
+
+    @classmethod
+    def build(cls, make) -> "PerLanguage":
+        return cls({lang: make(lang) for lang in LANGUAGES})
 
 
 @dataclass(eq=False)
@@ -54,9 +62,14 @@ class ConnectionManager:
         targets = list(targets)
         if not targets:
             return
-        message = {"event": event, "data": data, "sent_at": time.time() * 1000}
+        sent_at = time.time() * 1000
+
+        def message(conn: Connection) -> dict:
+            payload = data[language.of(conn.user_id)] if isinstance(data, PerLanguage) else data
+            return {"event": event, "data": payload, "sent_at": sent_at}
+
         results = await asyncio.gather(
-            *(conn.websocket.send_json(message) for conn in targets),
+            *(conn.websocket.send_json(message(conn)) for conn in targets),
             return_exceptions=True,
         )
         for conn, result in zip(targets, results):

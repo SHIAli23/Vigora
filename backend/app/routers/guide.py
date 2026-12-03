@@ -10,7 +10,7 @@ from app.database import get_db, utcnow
 from app.deps import require_role
 from app.models import CITIZEN, OPERATOR, GuideQuestion, Incident, User
 from app.schemas import GuideAnswerIn, GuideAskIn
-from app.services import guide_chat, guide_model, guide_questions
+from app.services import guide_chat, guide_model, guide_questions, language
 from app.services.guide_analysis import analyze_with_model
 from app.services.guide_questions import GuideError
 
@@ -34,7 +34,7 @@ def incident_guide(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Situations, flags, steps and the follow-up questions with their status and answers."""
-    return guide_questions.guide_view(db, _incident(db, incident_id))
+    return guide_questions.guide_view(db, _incident(db, incident_id), language.of(user.id, db))
 
 
 @router.post("/incidents/{incident_id}/guide/questions", status_code=status.HTTP_201_CREATED)
@@ -56,10 +56,10 @@ async def ask_question(
 
     await notify.guide_question(row, row.report.user_id)
     await notify.chat_messages([message], row.report.user_id)
-    view = guide_questions.guide_view(db, incident)
-    await notify.guide_updated(view)
+    views = notify.guide_views(db, incident)
+    await notify.guide_updated(views)
     await notify.incident_changed(incident, now)  # the new history line
-    return view
+    return views[language.of(user.id, db)]
 
 
 # ------------------------------------------------------------- citizen
@@ -71,7 +71,8 @@ def my_questions(
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     """The follow-up questions waiting for my answer."""
-    return [guide_questions.question_row_view(row) for row in guide_questions.open_questions_for(db, user)]
+    lang = language.of(user.id, db)
+    return [guide_questions.question_row_view(row, lang) for row in guide_questions.open_questions_for(db, user)]
 
 
 @router.post("/guide/questions/{question_id}")
@@ -97,14 +98,14 @@ async def answer_question(
 
     await notify.chat_messages(messages, user.id)
     await notify.guide_danger(incident.id, row.report_id, flags)
-    view = guide_questions.guide_view(db, incident)
-    await notify.guide_updated(view)
+    await notify.guide_updated(notify.guide_views(db, incident))
     await notify.incident_changed(incident, now)
     if guide_model.is_available():
         # The model reads the text again with the new answer, after the response is sent.
         background.add_task(analyze_with_model, incident.id, row.report_id)
     result = guide_questions.current_result(db, incident)
+    lang = language.of(user.id, db)
     return {
-        "question": guide_questions.question_row_view(row),
-        "guide": guide_questions.citizen_guide_view(result),
+        "question": guide_questions.question_row_view(row, lang),
+        "guide": guide_questions.citizen_guide_view(result, lang),
     }

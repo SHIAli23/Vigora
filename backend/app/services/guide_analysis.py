@@ -39,8 +39,8 @@ async def analyze_with_model(incident_id: int, report_id: int | None) -> None:
             incident = db.get(Incident, incident_id)
             guide_questions.store(db, incident, report_id, result, utcnow())
             db.commit()
-            view = guide_questions.guide_view(db, incident)
-        await notify.guide_updated(view)
+            views = notify.guide_views(db, incident)
+        await notify.guide_updated(views)
     except TimeoutError:
         logger.warning("Guide model took longer than %s s for incident %s; the rules' result stays",
                        settings.guide_model_timeout_s, incident_id)

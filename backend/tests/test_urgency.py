@@ -46,7 +46,9 @@ def test_base_score_only():
     urgency = score(make_incident("medical"))
 
     assert urgency.score == 60
-    assert urgency.breakdown == [{"label": "Тип: Медицински случай", "points": 60}]
+    assert urgency.breakdown == [
+        {"label": "Тип: Медицински случай", "points": 60, "key": "type", "params": {"type": "medical"}}
+    ]
 
 
 def test_people_affected():

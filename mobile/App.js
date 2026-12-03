@@ -9,6 +9,7 @@ import { Unbounded_600SemiBold } from "@expo-google-fonts/unbounded";
 import { Oswald_600SemiBold, Oswald_700Bold } from "@expo-google-fonts/oswald";
 
 import * as api from "./src/api";
+import { loadLanguage, onLanguage } from "./src/i18n";
 import HomeScreen from "./src/HomeScreen";
 import LoginScreen from "./src/LoginScreen";
 import OperatorScreen from "./src/OperatorScreen";
@@ -27,20 +28,33 @@ export default function App() {
   });
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState(null);
-  // Bumped when the theme or the text size changes in the profile: everything is drawn again
-  // with the new styles (nothing is remounted, so open screens and connections stay).
+  // Bumped when the theme, the text size or the language changes: everything is drawn again
+  // with the new styles and texts (nothing is remounted, so open screens, typed text and
+  // connections stay).
   const [, setAppearance] = useState(0);
 
   useEffect(() => {
     // The saved theme and text size are read before the first screen is drawn.
-    Promise.all([api.loadStored(), loadAppearance()]).then(([stored]) => {
+    // The saved language too.
+    Promise.all([api.loadStored(), loadAppearance(), loadLanguage()]).then(([stored]) => {
       setSession(stored);
       setReady(true);
     });
     // An expired login sends the citizen back to the login screen.
     api.setOnExpired(() => setSession(null));
-    return onAppearance(() => setAppearance((n) => n + 1));
+    const offAppearance = onAppearance(() => setAppearance((n) => n + 1));
+    const offLanguage = onLanguage(() => setAppearance((n) => n + 1));
+    return () => {
+      offAppearance();
+      offLanguage();
+    };
   }, []);
+
+  // Logged in (now or from before): the phone and the profile agree on the language.
+  const userId = session?.user?.id;
+  useEffect(() => {
+    if (userId) api.syncLanguage();
+  }, [userId]);
 
   return (
     <SafeAreaProvider>

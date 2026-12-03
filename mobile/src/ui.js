@@ -20,6 +20,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { t } from "./i18n";
 import { alpha, colors, createStyles, fonts, getPrefs, lighten, onAppearance } from "./theme";
 
 // ---------- Motion ----------
@@ -488,7 +489,7 @@ export function Sheet({ visible, onClose, title, icon, children, scroll = true, 
   return (
     <Modal visible={visible} transparent animationType={reduce ? "none" : "slide"} onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.sheetWrap}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Затвори" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("common.close")} />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 18 }]}>
           <View style={styles.handle} />
           {(title || icon) && (
@@ -497,7 +498,7 @@ export function Sheet({ visible, onClose, title, icon, children, scroll = true, 
               <Text style={styles.sheetTitle} numberOfLines={2} accessibilityRole="header">
                 {title}
               </Text>
-              <Pressable onPress={onClose} style={styles.sheetClose} accessibilityLabel="Затвори" accessibilityRole="button" hitSlop={8}>
+              <Pressable onPress={onClose} style={styles.sheetClose} accessibilityLabel={t("common.close")} accessibilityRole="button" hitSlop={8}>
                 <LineIcon {...ICONS.close} size={20} strokeWidth={2.2} color={colors.inkSoft} />
               </Pressable>
             </View>

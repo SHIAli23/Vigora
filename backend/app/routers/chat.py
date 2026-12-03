@@ -14,7 +14,7 @@ from app.database import SessionLocal, get_db, utcnow
 from app.deps import require_role
 from app.models import CITIZEN, OPERATOR, Incident, Report, User
 from app.schemas import ChatIn, OperatorChatIn
-from app.services import guide_chat, guide_model, guide_questions
+from app.services import guide_chat, guide_model, guide_questions, language
 from app.services.guide_analysis import analyze_with_model
 from app.services.guide_questions import GuideError
 
@@ -40,7 +40,7 @@ def my_chat(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """The chat of one of my reports."""
-    return guide_chat.citizen_chat_view(db, _own_report(db, report_id, user))
+    return guide_chat.citizen_chat_view(db, _own_report(db, report_id, user), language.of(user.id, db))
 
 
 @router.post("/reports/{report_id}/chat")
@@ -69,7 +69,7 @@ async def write_in_my_chat(
     # Free text is read again with the whole incident (a late detail can change the guide); a
     # question sent on to the operator adds a line to the history.
     if outcome.answered or outcome.flags or outcome.by_model or body.text:
-        await notify.guide_updated(guide_questions.guide_view(db, incident))
+        await notify.guide_updated(notify.guide_views(db, incident))
         await notify.incident_changed(incident, now)  # the new history lines
         # A tap: the model reads the whole incident again. Free text was already read by it.
         if body.question_key is not None and guide_model.is_available():
@@ -79,7 +79,8 @@ async def write_in_my_chat(
         background.add_task(
             finish_late_reading, outcome.pending, report.id, outcome.citizen_message.id, outcome.pending_question
         )
-    return {"messages": [guide_chat.message_view(m) for m in outcome.messages]}
+    lang = language.of(user.id, db)
+    return {"messages": [guide_chat.message_view(m, None, lang) for m in outcome.messages]}
 
 
 async def finish_late_reading(work: asyncio.Future, report_id: int, message_id: int, question_key: str | None) -> None:
@@ -103,7 +104,7 @@ async def finish_late_reading(work: asyncio.Future, report_id: int, message_id: 
         db.commit()
         await notify.chat_messages(outcome.messages, report.user_id)
         await notify.guide_danger(report.incident_id, report.id, outcome.flags)
-        await notify.guide_updated(guide_questions.guide_view(db, outcome.incident))
+        await notify.guide_updated(notify.guide_views(db, outcome.incident))
         await notify.incident_changed(outcome.incident, now)
 
 
@@ -124,7 +125,7 @@ def incident_chat(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """The chats of all reports of the incident; each message carries its report."""
-    return guide_chat.operator_chat_view(db, _incident(db, incident_id))
+    return guide_chat.operator_chat_view(db, _incident(db, incident_id), language.of(user.id, db))
 
 
 @router.post("/incidents/{incident_id}/chat", status_code=status.HTTP_201_CREATED)
@@ -146,4 +147,4 @@ async def write_to_reporter(
     citizen_id = db.get(Report, body.report_id).user_id
     await notify.chat_messages([message], citizen_id)
     await notify.incident_changed(incident, now)  # the new history line
-    return guide_chat.operator_message_view(message)
+    return guide_chat.operator_message_view(message, None, language.of(user.id, db))

@@ -123,38 +123,38 @@ def current_result(db: Session, incident: Incident) -> guide.GuideResult:
 # ------------------------------------------------------------- views
 
 
-def citizen_guide_view(result: guide.GuideResult) -> dict[str, Any]:
+def citizen_guide_view(result: guide.GuideResult, language: str = "bg") -> dict[str, Any]:
     """What the person who reported sees right after sending: the situations and the steps."""
-    view = guide.result_view(result)
+    view = guide.result_view(result, language)
     return {"situations": [s["title"] for s in view["situations"]], "steps": view["steps"]}
 
 
-def question_row_view(row: GuideQuestion) -> dict[str, Any]:
+def question_row_view(row: GuideQuestion, language: str = "bg") -> dict[str, Any]:
     data = guide.guide()
+    known = row.key in data.questions
     return {
         "id": row.id,
         "incident_id": row.incident_id,
         "report_id": row.report_id,
         "key": row.key,
-        "question": row.text,
-        "options": guide.answer_options(row.key) if row.key in data.questions else [],
+        "question": guide.question_text(row.key, language) if known and language != "bg" else row.text,
+        "options": guide.answer_options(row.key, language) if known else [],
         "asked_at": iso(row.asked_at),
         "answer": row.answer,
-        "answer_label": data.answers.get(row.answer, row.answer) if row.answer else None,
+        "answer_label": guide.answer_label(row.answer, language) if row.answer else None,
         "answer_text": row.answer_text,
         "answered_at": iso(row.answered_at),
     }
 
 
-def guide_view(db: Session, incident: Incident) -> dict[str, Any]:
+def guide_view(db: Session, incident: Incident, language: str = "bg") -> dict[str, Any]:
     """The incident's guide for the operator: situations, flags, steps and every question with its status.
 
     Status of a question: "answered" (the citizen answered), "asked" (sent, no answer yet),
     "known" (the report text already answers it) or "not_asked".
     """
-    data = guide.guide()
     result = current_result(db, incident)
-    view = guide.result_view(result)
+    view = guide.result_view(result, language)
     rows = list(
         db.scalars(
             select(GuideQuestion)
@@ -179,11 +179,11 @@ def guide_view(db: Session, incident: Incident) -> dict[str, Any]:
         questions.append(
             {
                 "key": key,
-                "text": data.questions[key].text,
-                "options": guide.answer_options(key),
+                "text": guide.question_text(key, language),
+                "options": guide.answer_options(key, language),
                 "status": state,
                 "known_answer": view["facts"].get(key),
-                "asked": question_row_view(row) if row is not None else None,
+                "asked": question_row_view(row, language) if row is not None else None,
             }
         )
     view["questions"] = questions
@@ -270,11 +270,12 @@ def answer(db: Session, row: GuideQuestion, user: User, option: str, text: str, 
     return incident
 
 
-def push_payload(row: GuideQuestion) -> dict[str, Any]:
+def push_payload(row: GuideQuestion, language: str = "bg") -> dict[str, Any]:
     """The notification for a citizen whose app is closed: only the question text."""
+    known = row.key in guide.guide().questions
     return {
-        "title": "Vigora: въпрос от 112",
-        "body": row.text,
+        "title": "Vigora: question from 112" if language == "en" else "Vigora: въпрос от 112",
+        "body": guide.question_text(row.key, language) if known and language != "bg" else row.text,
         "url": "/citizen/",
         "tag": f"guide-{row.id}",
     }

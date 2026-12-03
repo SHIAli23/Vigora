@@ -9,21 +9,21 @@
   var QUIET_S = 30; // gaps longer than this are sped up...
   var QUIET_FACTOR = 10; // ...this many times (on top of the chosen speed)
   var TAIL_S = 5; // a little time after the last moment
+  // The level names come from the dictionary (rp.level.*), in the current language.
   var LEVELS = [
-    { key: "low", label: "Нисък", from: 0, pill: "pill" },
-    { key: "medium", label: "Среден", from: 40, pill: "pill pill-blue" },
-    { key: "high", label: "Висок", from: 65, pill: "pill pill-amber" },
-    { key: "critical", label: "Критичен", from: 90, pill: "pill pill-red" },
+    { key: "low", from: 0, pill: "pill" },
+    { key: "medium", from: 40, pill: "pill pill-blue" },
+    { key: "high", from: 65, pill: "pill pill-amber" },
+    { key: "critical", from: 90, pill: "pill pill-red" },
   ];
-  var STATUS_FALLBACK = {
-    new: "Приет от 112",
-    assigned: "Екипът е уведомен",
-    accepted: "Екип на път",
-    on_scene: "Екипът е на място",
-    resolved: "Приключен",
-    false_report: "Отхвърлен",
-  };
-  var ANSWER_TEXT = { yes: "да", no: "не", unsure: "не вижда оттам" };
+
+  function t(key, params) {
+    return Vigora.t(key, params);
+  }
+
+  function levelName(level) {
+    return t("rp.level." + level.key);
+  }
 
   var dialog = document.getElementById("replay");
   var playButton = document.getElementById("replay-play");
@@ -107,7 +107,7 @@
 
   function statusLabel(key) {
     var meta = Vigora.meta && Vigora.meta.statusByKey && Vigora.meta.statusByKey[key];
-    return meta ? meta.label : STATUS_FALLBACK[key] || key;
+    return Vigora.label("status", key, meta ? meta.label : key);
   }
 
   function statusAt(index) {
@@ -162,15 +162,17 @@
         var marker = L.circleMarker([m.lat, m.lng], {
           radius: 6, color: cssColor("--ink", "#f5f3f1"), weight: 2, fillColor: cssColor("--orange", "#d4621a"),
           fillOpacity: 0.9,
-        }).bindTooltip("Още един сигнал" + (m.reporter ? ": " + m.reporter : ""));
+        }).bindTooltip(m.reporter ? t("rp.anotherReportBy", { name: m.reporter }) : t("rp.anotherReport"));
         reportMarkers.push([i, marker]);
       } else if (m.kind === "witness_answer" && m.lat !== undefined) {
         var unsure = m.answer !== "yes" && m.answer !== "no";
         var color = m.answer === "yes" ? green : grey;
         var dot = L.circleMarker([m.lat, m.lng], {
           radius: 6, color: color, weight: 2, fillColor: color, fillOpacity: unsure ? 0 : 0.9,
-        }).bindTooltip("Свидетел: " + (ANSWER_TEXT[m.answer] || m.answer) + " · " + m.distance_m +
-          " м · приблизително място");
+        }).bindTooltip(t("rp.witness", {
+          answer: VigoraI18n.has("rp.answer." + m.answer) ? t("rp.answer." + m.answer) : m.answer,
+          distance: Vigora.formatDistance(m.distance_m),
+        }));
         answerMarkers.push([i, dot]);
       }
     });
@@ -179,7 +181,7 @@
     teamMarker = team
       ? L.marker([team.start.lat, team.start.lng], {
           icon: Vigora.teamIcon({ kind: team.kind, name: team.name, status: "busy" }), keyboard: false,
-        }).bindTooltip(team.name + " (начална точка: приблизително)")
+        }).bindTooltip(t("rp.teamStart", { team: team.name }))
       : null;
 
     var points = [[inc.lat, inc.lng]];
@@ -195,7 +197,7 @@
     if (!visible && layers.hasLayer(layer)) layers.removeLayer(layer);
   }
 
-  // Where the team is at real time T: at its start once sent, moving between "на път" and "на място".
+  // Where the team is at real time T: at its start once sent, moving between "on the way" and "on scene".
   function teamPosition(real) {
     var team = data.teams[0];
     var sent = firstTime(function (m) { return m.kind === "assigned"; });
@@ -224,7 +226,8 @@
       parts.push(
         '<rect class="band band-' + level.key + '" x="34" y="' + y(upper) + '" width="' + (W - 38) +
         '" height="' + (y(level.from) - y(upper)) + '"></rect>' +
-        '<text class="band-label" x="31" y="' + ((y(level.from) + y(upper)) / 2 + 3) + '">' + level.label + "</text>"
+        '<text class="band-label" x="31" y="' + ((y(level.from) + y(upper)) / 2 + 3) + '">' +
+        Vigora.escapeHtml(levelName(level)) + "</text>"
       );
     });
     var path = "";
@@ -247,8 +250,8 @@
       return (
         '<li><button type="button" class="replay-moment" data-index="' + i + '">' +
         '<span class="replay-moment-time">' + clockText(m.t) + "</span>" +
-        '<span class="replay-moment-text">' + Vigora.escapeHtml(m.text) + "</span>" +
-        '<span class="replay-moment-level level-' + level.key + '" title="' + level.label + '"></span>' +
+        '<span class="replay-moment-text">' + Vigora.escapeHtml(VigoraHistory.text(m.event, m.text)) + "</span>" +
+        '<span class="replay-moment-level level-' + level.key + '" title="' + Vigora.escapeHtml(levelName(level)) + '"></span>' +
         "</button></li>"
       );
     }).join("");
@@ -286,7 +289,7 @@
 
     var level = levelOf(index >= 0 ? moments[index].level : "low");
     levelEl.className = level.pill;
-    levelEl.textContent = index >= 0 ? level.label : "—";
+    levelEl.textContent = index >= 0 ? levelName(level) : "—";
 
     show(incidentMarker, index >= 0);
     reportMarkers.forEach(function (pair) { show(pair[1], pair[0] <= index); });
@@ -302,7 +305,7 @@
 
     clockEl.textContent = clockText(real);
     slider.value = String(Math.round((pos / Math.max(playEnd, 0.001)) * 1000));
-    slider.setAttribute("aria-valuetext", clockText(real) + " от първия сигнал");
+    slider.setAttribute("aria-valuetext", t("rp.sliderValue", { time: clockText(real) }));
     var cursor = document.getElementById("replay-cursor");
     if (cursor && lineEl._x) {
       var cx = lineEl._x(real);
@@ -332,7 +335,7 @@
   function setPlaying(value) {
     playing = value && data !== null;
     playButton.classList.toggle("playing", playing);
-    playButton.setAttribute("aria-label", playing ? "Пауза" : "Пусни");
+    playButton.setAttribute("aria-label", t(playing ? "rp.pause" : "rp.play"));
     cancelAnimationFrame(frameId);
     if (playing) {
       if (pos >= playEnd) pos = 0; // at the end: play from the start
@@ -418,13 +421,38 @@
     request++; // a replay still loading must not open again
   });
 
+  // ---------- Language ----------
+
+  function drawSubtitle() {
+    var inc = data.incident;
+    document.getElementById("replay-subtitle").textContent = t("rp.subtitle", {
+      type: Vigora.label("type", inc.type, inc.type_label),
+      id: String(inc.id),
+      status: statusLabel(inc.status),
+      count: data.moments.length,
+    });
+  }
+
+  // A new language: the texts are drawn again, at the same moment, playing or not. The moments'
+  // own words come from the server in the language it knew when the replay was opened; their
+  // fixed lines are drawn from their keys here.
+  document.addEventListener("languagechange", function () {
+    playButton.setAttribute("aria-label", t(playing ? "rp.pause" : "rp.play"));
+    if (!data) return;
+    drawSubtitle();
+    drawMoments();
+    buildLayers();
+    shownIndex = -2;
+    draw();
+  });
+
   // ---------- Opening ----------
 
   async function open(incidentId) {
     var mine = ++request;
     data = null;
     setPlaying(false);
-    document.getElementById("replay-subtitle").textContent = "Зареждане…";
+    document.getElementById("replay-subtitle").textContent = t("common.loading");
     momentsEl.innerHTML = "";
     lineEl.innerHTML = "";
     if (!dialog.open) dialog.showModal();
@@ -438,10 +466,7 @@
       var replay = await Vigora.request("/api/incidents/" + incidentId + "/replay");
       if (mine !== request) return;
       data = replay;
-      var inc = replay.incident;
-      document.getElementById("replay-subtitle").textContent =
-        inc.type_label + " · сигнал №" + inc.id + " · " + statusLabel(inc.status) + " · " +
-        replay.moments.length + " момента";
+      drawSubtitle();
       buildTimeline(replay.moments);
       drawMoments();
       shownIndex = -2;

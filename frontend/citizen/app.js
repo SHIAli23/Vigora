@@ -1,5 +1,5 @@
 /* Citizen app: login, registration, the home screen with the incident types, sending a report and
- * the guide chat ("Vigora помощник") of each report. */
+ * the guide chat (the Vigora assistant) of each report. */
 (function () {
   "use strict";
 
@@ -16,6 +16,12 @@
 
   var registering = false;
   var socket = null;
+  var online = null; // the connection state shown; null while connecting
+
+  // Every text on screen comes from the dictionaries (shared/i18n.js and texts.js).
+  function t(key, params) {
+    return Vigora.t(key, params);
+  }
 
   // ---------- 3D tilt ----------
 
@@ -51,17 +57,23 @@
     errorBox.classList.toggle("hidden", !text);
   }
 
+  // The texts of the login or registration mode (drawn again when the language changes).
+  function labelMode() {
+    submitButton.textContent = t(registering ? "login.register.submit" : "login.submit");
+    loginTitle.textContent = t(registering ? "login.register.title" : "login.citizen.title");
+    modeToggle.textContent = t(registering ? "login.toLogin" : "login.toRegister");
+  }
+
   function setMode(register) {
     registering = register;
     fullNameField.classList.toggle("hidden", !register);
     demoAccounts.classList.toggle("hidden", register);
-    submitButton.textContent = register ? "Регистрация" : "Вход";
-    loginTitle.textContent = register ? "Регистрация" : "Вход за граждани";
-    modeToggle.textContent = register ? "Имате акаунт? Вход" : "Нямате акаунт? Регистрация";
+    labelMode();
     form.elements.password.autocomplete = register ? "new-password" : "current-password";
     showError("");
     (register ? form.elements.full_name : form.elements.username).focus();
   }
+  labelMode();
 
   modeToggle.addEventListener("click", function () {
     setMode(!registering);
@@ -78,9 +90,9 @@
       var fullName = form.elements.full_name.value.trim();
       var username = form.elements.username.value.trim();
       var password = form.elements.password.value;
-      if (fullName.length < 2) return showError("Въведете име и фамилия.");
-      if (username.length < 3) return showError("Потребителското име трябва да е поне 3 знака.");
-      if (password.length < 6) return showError("Паролата трябва да е поне 6 знака.");
+      if (fullName.length < 2) return showError(t("login.register.needName"));
+      if (username.length < 3) return showError(t("login.register.shortUser"));
+      if (password.length < 6) return showError(t("login.register.shortPass"));
 
       showError("");
       submitButton.disabled = true;
@@ -92,7 +104,7 @@
         Vigora.setSession(result);
         startApp();
       } catch (e) {
-        showError(e.message);
+        showError(e.status === 409 ? t("login.register.taken") : e.message);
       } finally {
         submitButton.disabled = false;
       }
@@ -102,7 +114,7 @@
 
   Vigora.setupLogin({ role: "citizen", onSuccess: startApp });
 
-  // The profile builds its button and screen; its "Изход" button is #logout below.
+  // The profile builds its button and screen; its log-out button is #logout below.
   VigoraProfile.setup();
 
   document.getElementById("logout").addEventListener("click", async function () {
@@ -125,17 +137,21 @@
 
   // ---------- Home ----------
 
-  function setConnection(online) {
-    connLabel.classList.toggle("online", online);
-    connLabel.classList.toggle("offline", !online);
-    connLabel.textContent = online ? "На линия" : "Няма връзка";
+  function setConnection(value) {
+    online = value;
+    connLabel.classList.toggle("online", online === true);
+    connLabel.classList.toggle("offline", online !== true);
+    connLabel.textContent = t(online === null ? "conn.connecting" : online ? "conn.online" : "conn.offline");
   }
 
   function renderGreeting() {
     var name = (Vigora.session.user.full_name || "").trim().split(/\s+/)[0];
+    // The name is put in after the text is escaped, so it can carry the <span>.
     document.getElementById("greeting").innerHTML = name
-      ? 'Здравейте, <span class="name">' + Vigora.escapeHtml(name) + "</span>. Какво се случва?"
-      : "Здравейте. Какво се случва?";
+      ? Vigora.escapeHtml(t("c.greetingName", { name: "\u0000" })).replace(
+          "\u0000", '<span class="name">' + Vigora.escapeHtml(name) + "</span>"
+        )
+      : Vigora.escapeHtml(t("c.greetingNoName"));
   }
 
   // Line icons per incident type. A type without one falls back to the icon from /api/meta.
@@ -165,13 +181,13 @@
   function renderTypes(meta) {
     var grid = document.getElementById("type-grid");
     grid.innerHTML = meta.types
-      .map(function (t) {
+      .map(function (type) {
         return (
-          '<button type="button" class="type-tile glow-card rise" data-type="' + Vigora.escapeHtml(t.key) +
-          '" style="--type-color:' + Vigora.escapeHtml(t.color) + '">' +
-          (t.life_threatening ? '<span class="type-urgent">спешно</span>' : "") +
-          '<span class="type-icon" aria-hidden="true">' + typeIconHtml(t) + "</span>" +
-          '<span class="type-label">' + Vigora.escapeHtml(t.label) + "</span>" +
+          '<button type="button" class="type-tile glow-card rise" data-type="' + Vigora.escapeHtml(type.key) +
+          '" style="--type-color:' + Vigora.escapeHtml(type.color) + '">' +
+          (type.life_threatening ? '<span class="type-urgent">' + Vigora.escapeHtml(t("c.urgent")) + "</span>" : "") +
+          '<span class="type-icon" aria-hidden="true">' + typeIconHtml(type) + "</span>" +
+          '<span class="type-label">' + Vigora.escapeHtml(Vigora.label("type", type.key, type.label)) + "</span>" +
           "</button>"
         );
       })
@@ -181,7 +197,7 @@
 
   async function loadTypes() {
     var grid = document.getElementById("type-grid");
-    grid.innerHTML = '<p class="hint grid-message">Зареждане…</p>';
+    grid.innerHTML = '<p class="hint grid-message">' + Vigora.escapeHtml(t("common.loading")) + "</p>";
     try {
       renderTypes(await Vigora.loadMeta());
     } catch (e) {
@@ -215,36 +231,35 @@
 
   var statusCard = document.getElementById("status-card");
 
-  function setLocationStatus(state, text, chip) {
+  // text and chip are keys; extra is added after the text (the GPS accuracy).
+  var locationStatus = null;
+  function setLocationStatus(state, text, chip, extra) {
+    locationStatus = { state: state, text: text, chip: chip, extra: extra || "" };
     statusCard.dataset.state = state;
-    document.getElementById("loc-text").textContent = text;
-    document.getElementById("loc-chip").textContent = chip;
+    document.getElementById("loc-text").textContent = t(text) + (extra || "");
+    document.getElementById("loc-chip").textContent = chip === "GPS" ? "GPS" : t(chip);
   }
 
   // Ask for the GPS location. Without it the map starts in Sofia.
   // done(ok) is optional and is called once the browser answers.
   function locate(done) {
     if (!navigator.geolocation) {
-      setLocationStatus("off", "Посочете мястото на картата", "Няма GPS");
+      setLocationStatus("off", "c.loc.pick", "c.loc.noGps");
       if (done) done(false);
       return;
     }
-    if (!myLocation) setLocationStatus("pending", "Търсим…", "GPS");
+    if (!myLocation) setLocationStatus("pending", "c.loc.searching", "GPS");
     navigator.geolocation.getCurrentPosition(
       function (position) {
         myLocation = [position.coords.latitude, position.coords.longitude];
         var accuracy = Math.round(position.coords.accuracy || 0);
-        setLocationStatus(
-          "found",
-          "Определено" + (accuracy ? " · ±" + Vigora.formatDistance(accuracy) : ""),
-          "GPS включен"
-        );
+        setLocationStatus("found", "c.loc.found", "c.loc.gpsOn", accuracy ? " · ±" + Vigora.formatDistance(accuracy) : "");
         locationChanged();
         if (done) done(true);
       },
       function () {
         // Denied or unavailable: the citizen places the pin by hand.
-        if (!myLocation) setLocationStatus("off", "Посочете мястото на картата", "GPS изключен");
+        if (!myLocation) setLocationStatus("off", "c.loc.pick", "c.loc.gpsOff");
         if (done) done(false);
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
@@ -291,10 +306,10 @@
   function setSending(value) {
     sending = value;
     reportSubmit.disabled = value;
-    reportSubmit.textContent = value ? "Изпращане…" : "Изпрати сигнала";
+    reportSubmit.textContent = t(value ? "c.report.sending" : "c.report.send");
   }
 
-  // The file input is hidden behind the "Снимай сега" button, so say when a photo is attached.
+  // The file input is hidden behind the "take a photo" button, so say when a photo is attached.
   function showPhotoChosen(input) {
     var chosen = input.files && input.files.length > 0;
     document.getElementById(input.id + "-chosen").classList.toggle("hidden", !chosen);
@@ -308,7 +323,7 @@
     var icon = document.getElementById("report-icon");
     icon.innerHTML = typeIconHtml(type);
     icon.style.setProperty("--type-color", type.color);
-    document.getElementById("report-title").textContent = type.label;
+    document.getElementById("report-title").textContent = Vigora.label("type", type.key, type.label);
     document.getElementById("report-danger").classList.toggle("hidden", !type.life_threatening);
 
     reportForm.reset();
@@ -336,14 +351,9 @@
   });
 
   function sentMessage(result) {
-    if (result.merged) {
-      return "Други хора вече са съобщили за това. Вашият сигнал е добавен като потвърждение и вдига спешността му.";
-    }
-    if (result.witnesses_asked > 0) {
-      return "Операторът на 112 го вижда. Попитахме " + Vigora.people(result.witnesses_asked) +
-        " наблизо дали го потвърждават.";
-    }
-    return "Операторът на 112 го вижда. Ще ви уведомим, когато екип поеме случая.";
+    if (result.merged) return t("c.sent.merged");
+    if (result.witnesses_asked > 0) return t("c.sent.asked", { people: Vigora.people(result.witnesses_asked) });
+    return t("c.sent.plain");
   }
 
   reportForm.addEventListener("submit", async function (event) {
@@ -365,7 +375,7 @@
       var result = await Vigora.request("/api/reports", { method: "POST", form: data });
       reportSheet.close();
       // The chat opens at once: the steps and the first question are already in it.
-      openChat(result.report_id, { intro: sentMessage(result), typeLabel: currentType.label });
+      openChat(result.report_id, { sent: result, type: currentType.key });
       loadMyReports();
     } catch (e) {
       showReportError(e.message);
@@ -422,13 +432,14 @@
   function reportHtml(report, highlightId) {
     var type = Vigora.meta && Vigora.meta.byKey[report.type];
     var meta = Vigora.timeAgo(report.created_at);
-    if (report.confirmations > 0) meta += ", потвърден от " + Vigora.people(report.confirmations);
+    if (report.confirmations > 0) meta += ", " + t("c.confirmedBy", { people: Vigora.people(report.confirmations) });
     return (
       '<article class="report-item' + reportMotion(report, highlightId) + '"' +
       (type ? ' style="--type-color:' + Vigora.escapeHtml(type.color) + '"' : "") + ">" +
       '<div class="report-top">' +
-      '<span class="report-type">' + Vigora.escapeHtml(report.type_label) + "</span>" +
-      '<span class="' + statusPillClass(report.status) + '">' + Vigora.escapeHtml(report.status_label) + "</span>" +
+      '<span class="report-type">' + Vigora.escapeHtml(Vigora.label("type", report.type, report.type_label)) + "</span>" +
+      '<span class="' + statusPillClass(report.status) + '">' +
+      Vigora.escapeHtml(Vigora.label("status", report.status, report.status_label)) + "</span>" +
       "</div>" +
       (report.description ? '<p class="report-desc">' + Vigora.escapeHtml(report.description) + "</p>" : "") +
       trackHtml(report.status) +
@@ -438,10 +449,19 @@
     );
   }
 
+  // The loaded list, drawn without loading it again (also when the language changes).
+  function drawReports(highlightId) {
+    reportList.innerHTML = myReports.length
+      ? myReports.map(function (r) { return reportHtml(r, highlightId); }).join("")
+      : '<p class="report-empty">' + Vigora.escapeHtml(t("c.noReports")) + "</p>";
+  }
+
   // highlightId: the incident whose status just changed, so its card flashes once.
   async function loadMyReports(highlightId) {
     var request = ++listRequest;
-    if (!reportList.children.length) reportList.innerHTML = '<p class="hint">Зареждане…</p>';
+    if (!reportList.children.length) {
+      reportList.innerHTML = '<p class="hint">' + Vigora.escapeHtml(t("common.loading")) + "</p>";
+    }
     try {
       var reports = await Vigora.request("/api/reports/mine");
       try {
@@ -452,9 +472,7 @@
       if (request !== listRequest) return;
       myReports = reports;
       reportCount.textContent = reports.length ? String(reports.length) : "";
-      reportList.innerHTML = reports.length
-        ? reports.map(function (r) { return reportHtml(r, highlightId); }).join("")
-        : '<p class="report-empty">Още нямате подадени сигнали.</p>';
+      drawReports(highlightId);
       shownReports = {};
       reports.forEach(function (r) { shownReports[r.id] = true; });
       Vigora.reveal(reportList);
@@ -491,8 +509,7 @@
   }
 
   function renderWitnessLocation() {
-    var text = manualLocation ? "зададено ръчно" : myLocation ? "по GPS" : "още не е определено";
-    witnessLoc.textContent = text;
+    witnessLoc.textContent = t(manualLocation ? "c.witness.manual" : myLocation ? "c.witness.gps" : "c.witness.unknown");
     witnessLoc.classList.toggle("set", Boolean(currentLocation()));
   }
 
@@ -523,7 +540,7 @@
     if (on) {
       shareLocation();
       // Only when the citizen just switched it on, not when the choice is restored on load.
-      if (remember && !currentLocation()) Vigora.toast("Изберете местоположението си на картата.");
+      if (remember && !currentLocation()) Vigora.toast(t("c.witness.pickToast"));
       // Asking for notification permission must come from a click, so only then may we ask.
       enableNotifications(remember);
     } else {
@@ -560,7 +577,7 @@
     // questions again, so the setting follows.
     if (on && VigoraProfile.getSettings().witness_questions === false) {
       VigoraProfile.saveSettings({ witness_questions: true }).then(function (ok) {
-        if (ok) Vigora.toast("Въпросите като свидетел са включени отново.");
+        if (ok) Vigora.toast(t("c.witness.backOn"));
       });
     }
   });
@@ -605,7 +622,7 @@
     locate(function (ok) {
       button.disabled = false;
       if (!ok) {
-        showLocationError("Няма достъп до GPS. Докоснете картата, за да зададете мястото ръчно.");
+        showLocationError(t("c.loc.noAccess"));
         return;
       }
       manualLocation = null;
@@ -678,7 +695,7 @@
       finishQuestion(); // time is up: hide it and go on
       return;
     }
-    questionTimer.textContent = "Можете да отговорите още " + formatLeft(left) + " мин.";
+    questionTimer.textContent = t("c.q.timer", { time: formatLeft(left) });
     questionTimer.classList.toggle("soon", left < 60000);
   }
 
@@ -729,9 +746,7 @@
     var icon = document.getElementById("question-icon");
     icon.innerHTML = type ? typeIconHtml(type) : "";
     icon.style.setProperty("--type-color", type ? type.color : Vigora.typeColor("other"));
-    document.getElementById("question-where").textContent =
-      question.type_label + ", на " + Vigora.formatDistance(question.distance_m) + " от вас";
-    document.getElementById("question-text").textContent = question.question;
+    labelQuestion(question);
     questionPhoto.value = "";
     showPhotoChosen(questionPhoto);
     showQuestionError("");
@@ -741,6 +756,18 @@
     drawQuestionMap(question);
     tick();
     timerId = setInterval(tick, 1000);
+  }
+
+  // The question's texts, built from its type in the current language (drawn again when the
+  // language changes). The server's own text is the fallback for a type we don't know.
+  function labelQuestion(question) {
+    var typeLabel = Vigora.label("type", question.type, question.type_label);
+    document.getElementById("question-where").textContent =
+      t("c.q.where", { type: typeLabel, distance: Vigora.formatDistance(question.distance_m) });
+    document.getElementById("question-text").textContent = VigoraI18n.has("c.q." + question.type)
+      ? (question.violent ? t("c.q.warn") : "") +
+        t("c.q.text", { type: typeLabel.toLowerCase(), question: t("c.q." + question.type) })
+      : question.question;
   }
 
   // Leave the current question (answered, expired or closed) and show the next one.
@@ -761,9 +788,7 @@
     setAnswering(true);
     try {
       await Vigora.request("/api/witness/" + question.request_id, { method: "POST", form: data });
-      Vigora.toast(
-        value === "yes" ? "Благодарим! Потвърждението ви помага на 112." : "Благодарим за отговора."
-      );
+      Vigora.toast(t(value === "yes" ? "c.answer.thanksYes" : "c.answer.thanks"));
       finishQuestion();
     } catch (e) {
       setAnswering(false);
@@ -830,7 +855,7 @@
   var chat = null; // the open chat: {reportId, messages, closed, sending}
   var chatRequest = 0;
   var localId = 0;
-  var myReports = []; // the last loaded "Моите сигнали"
+  var myReports = []; // the last loaded list of my reports
   var unread = {}; // report id -> messages from 112 not seen yet
 
   // The newest message id seen per report, kept in this browser per account.
@@ -869,7 +894,7 @@
     return myReports.filter(function (r) { return r.id === reportId; })[0] || null;
   }
 
-  // ----- "Моите сигнали": a chat button with the unread badge under each report -----
+  // ----- My reports: a chat button with the unread badge under each report -----
 
   var CHAT_ICON =
     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" ' +
@@ -877,10 +902,12 @@
 
   function chatButtonHtml(report) {
     var count = unread[report.id] || 0;
-    var label = count ? "Vigora помощник, " + count + (count === 1 ? " ново съобщение" : " нови съобщения") : "Vigora помощник";
+    var name = t("chat.assistant");
+    var label = count ? t("c.chat.unread", { name: name, count: count }) : name;
     return (
-      '<button type="button" class="btn report-chat" data-chat-report="' + report.id + '" aria-label="' + label + '">' +
-      CHAT_ICON + "<span>Vigora помощник</span>" +
+      '<button type="button" class="btn report-chat" data-chat-report="' + report.id + '" aria-label="' +
+      Vigora.escapeHtml(label) + '">' +
+      CHAT_ICON + "<span>" + Vigora.escapeHtml(name) + "</span>" +
       (count ? '<span class="chat-badge" aria-hidden="true">' + count + "</span>" : "") +
       "</button>"
     );
@@ -1016,17 +1043,28 @@
     }
   }
 
-  // intro: a line about the report that was just sent, shown above the messages.
+  // The line under the title and the line about a report that was just sent (above the
+  // messages); drawn again when the language changes.
+  function labelChat() {
+    var report = findReport(chat.reportId);
+    var type = chat.type || (report ? report.type : null);
+    var typeLabel = type ? Vigora.label("type", type, report ? report.type_label : type) : "";
+    document.getElementById("chat-sub").textContent = typeLabel
+      ? t("c.chat.sub", { type: typeLabel })
+      : t("c.chat.yourReport");
+    var intro = chatList.querySelector(".chat-intro");
+    if (intro && chat.sent) intro.textContent = sentMessage(chat.sent);
+  }
+
+  // options.sent: the answer to a report that was just sent (a line about it goes above the
+  // messages); options.type: its type key.
   function openChat(reportId, options) {
     options = options || {};
     var report = findReport(reportId);
-    chat = { reportId: reportId, messages: [], closed: false, sending: false };
+    chat = { reportId: reportId, messages: [], closed: false, sending: false, sent: options.sent || null, type: options.type || null };
     chatRequest++;
-    chatList.innerHTML = options.intro
-      ? '<p class="chat-intro">' + Vigora.escapeHtml(options.intro) + "</p>"
-      : "";
-    var typeLabel = options.typeLabel || (report ? report.type_label : "");
-    document.getElementById("chat-sub").textContent = typeLabel ? "Сигнал: " + typeLabel : "Вашият сигнал";
+    chatList.innerHTML = chat.sent ? '<p class="chat-intro"></p>' : "";
+    labelChat();
     setChatClosed(Boolean(report) && OPEN_STATUSES.indexOf(report.status) === -1);
     showChatError("");
     setTyping(false);
@@ -1139,9 +1177,9 @@
     if (!findReport(m.report_id)) loadMyReports();
     else updateBadges();
     if (m.kind === "notice") {
-      Vigora.toast("Важно съобщение от 112. Отворете Vigora помощник.", { error: true });
+      Vigora.toast(t("c.chat.noticeToast"), { error: true });
     } else if (m.role === "operator") {
-      Vigora.toast("Ново съобщение от оператор 112.");
+      Vigora.toast(t("c.chat.operatorToast"));
       if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     }
   }
@@ -1165,7 +1203,7 @@
 
   function onEvent(event, data) {
     if (event === "report.status") {
-      Vigora.toast("Вашият сигнал: " + data.status_label);
+      Vigora.toast(t("c.statusToast", { status: Vigora.label("status", data.status, data.status_label) }));
       loadMyReports(data.incident_id);
     } else if (event === "witness.question") {
       enqueue(data, true);
@@ -1188,14 +1226,44 @@
     VigoraProfile.refresh();
     Vigora.reveal(appScreen);
     loadTypes();
-    setConnection(false);
-    connLabel.textContent = "Свързване…";
+    setConnection(null);
     loadMyReports();
     setWitness(storedWitnessChoice(), false);
     renderWitnessLocation();
     socket = Vigora.connect({ onStatus: setConnection, onEvent: onEvent, onOpen: onOpen });
     locate();
   }
+
+  // ---------- Language ----------
+
+  // A new language: everything drawn by this file is drawn again, without loading it again and
+  // without losing what was typed or which sheet is open.
+  document.addEventListener("languagechange", function () {
+    labelMode();
+    if (!Vigora.session) return;
+    setConnection(online);
+    renderGreeting();
+    if (Vigora.meta) renderTypes(Vigora.meta);
+    if (locationStatus) {
+      setLocationStatus(locationStatus.state, locationStatus.text, locationStatus.chip, locationStatus.extra);
+    }
+    renderWitnessLocation();
+    if (shownReports) drawReports(null);
+    if (reportSheet.open && currentType) {
+      document.getElementById("report-title").textContent = Vigora.label("type", currentType.key, currentType.label);
+      setSending(sending);
+    }
+    if (currentQuestion) {
+      labelQuestion(currentQuestion);
+      tick();
+    }
+    if (chat) labelChat();
+  });
+
+  // The chat's messages are written by the server: loaded again once it knows the new language.
+  document.addEventListener("languagesaved", function () {
+    if (chat) loadChat();
+  });
 
   // A login from earlier in this tab is reused; an account of another role is dropped.
   var session = Vigora.session;

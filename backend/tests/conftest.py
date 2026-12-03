@@ -40,8 +40,10 @@ def client() -> Generator[TestClient, None, None]:
     from app.realtime import manager
     from app.routers.me import password_limiter
     from app.routers.reports import limiter
+    from app.services import language
 
     limiter.reset()
+    language.clear()
     password_limiter.reset()
     manager.locations.clear()
 
@@ -52,6 +54,9 @@ def client() -> Generator[TestClient, None, None]:
 @pytest.fixture
 def db() -> Generator[Session, None, None]:
     """A session on a fresh, empty test database."""
+    from app.services import language
+
+    language.clear()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as session:

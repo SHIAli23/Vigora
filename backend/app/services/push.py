@@ -98,11 +98,11 @@ def keeps_location_after_close(user_id: int) -> bool:
 # ---------- Sending ----------
 
 
-def question_payload(question: dict[str, Any]) -> dict[str, Any]:
+def question_payload(question: dict[str, Any], language: str = "bg") -> dict[str, Any]:
     """What the notification shows. Built from the question, but only the text: no location,
     no distance, no incident details beyond the question itself."""
     return {
-        "title": "Vigora: въпрос от 112",
+        "title": "Vigora: question from 112" if language == "en" else "Vigora: въпрос от 112",
         "body": question["question"],
         "url": CITIZEN_URL,
         "tag": f"witness-{question['request_id']}",

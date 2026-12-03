@@ -23,7 +23,7 @@ from app.models import CITIZEN, Report, User
 from app.realtime import manager
 from app.rules import INCIDENT_TYPES, get_type
 from app.services.geo import is_valid_point
-from app.services import guide_chat, guide_model, guide_questions, photo_model, photo_origin
+from app.services import guide_chat, guide_model, guide_questions, language, photo_model, photo_origin
 from app.services.guide_analysis import analyze_with_model
 from app.services.incidents import STATUS_LABELS, add_event, iso, submit_report
 from app.services.photo_analysis import analyze_photo
@@ -111,7 +111,7 @@ async def send_report(
         "witnesses_asked": len(requests),
         "status": incident.status,
         "status_label": STATUS_LABELS[incident.status],
-        "guide": guide_questions.citizen_guide_view(guide_result),
+        "guide": guide_questions.citizen_guide_view(guide_result, language.of(user.id, db)),
     }
 
 

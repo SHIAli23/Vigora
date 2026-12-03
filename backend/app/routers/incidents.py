@@ -11,6 +11,7 @@ from app.database import get_db, utcnow
 from app.deps import require_role
 from app.models import OPEN_STATUSES, OPERATOR, Incident, Team, User
 from app.schemas import AssignIn
+from app.services import event_keys, language
 from app.services.assignment import rank_teams
 from app.services.replay import build_replay
 from app.services.incidents import (
@@ -91,7 +92,11 @@ def get_replay(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """The incident's full story as ordered moments, for open and closed incidents."""
-    return build_replay(db, _get_incident(db, incident_id))
+    replay = build_replay(db, _get_incident(db, incident_id))
+    lang = language.of(user.id, db)
+    for moment in replay["moments"]:
+        moment["event"] = event_keys.localize(moment["event"], lang)
+    return replay
 
 
 @router.get("/{incident_id}")
@@ -102,6 +107,8 @@ def get_incident(
 ) -> dict[str, Any]:
     incident = _get_incident(db, incident_id)
     detail = incident_detail(incident, utcnow())
+    lang = language.of(user.id, db)
+    detail["events"] = [e | event_keys.localize(e, lang) for e in detail["events"]]
     detail["team_candidates"] = [
         {
             **team_view(candidate.team),

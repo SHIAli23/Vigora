@@ -180,6 +180,7 @@ def test_generated_photo(client, model):
         {
             "name": body["reports"][0]["photo"],
             "level": "warning",
+            "key": "generated",
             "text": "Вероятно генерирана снимка",
             "short": "вероятно генерирана",
             "line": "Вероятно генерирана снимка",
