@@ -158,11 +158,25 @@ export async function register(fullName, username, password) {
 
 let meta = null;
 
+// The type colors of the web apps' dark theme (frontend/shared/vigora.js). Known types use
+// these; a type the app does not know keeps the color the server sends.
+const TYPE_COLORS = {
+  medical: "#e8e4df",
+  fire: "#e5533d",
+  violence: "#a8481a",
+  accident: "#d4621a",
+  suspicious: "#f4ae52",
+  other: "#6f6a66",
+};
+
 export async function loadMeta() {
   if (meta) return meta;
   const data = await request("/api/meta");
   data.byKey = {};
-  data.types.forEach((t) => (data.byKey[t.key] = t));
+  data.types.forEach((t) => {
+    if (TYPE_COLORS[t.key]) t.color = TYPE_COLORS[t.key];
+    data.byKey[t.key] = t;
+  });
   meta = data;
   return meta;
 }

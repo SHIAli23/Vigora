@@ -12,7 +12,7 @@ import IncidentDetail from "./IncidentDetail";
 import { people, timeAgo } from "./format";
 import { DARK_MAP, SOFIA } from "./sheets";
 import { alpha, colors, fonts } from "./theme";
-import { Button, ICONS, LineIcon, Toast, Wordmark, text } from "./ui";
+import { Button, Eyebrow, ICONS, LineIcon, Rise, Toast, Wordmark, text, useReducedMotion } from "./ui";
 
 const STATS_EVERY_MS = 15000;
 const INCIDENTS_EVERY_MS = 30000; // waiting time raises the urgency, so reload now and then
@@ -20,12 +20,18 @@ const OPEN_STATUSES = ["new", "assigned", "accepted", "on_scene"];
 const TEAM_LETTERS = { medical: "М", fire: "П", police: "Р" };
 const LEVEL_WORDS = { critical: "критичен", high: "висок", medium: "среден", low: "нисък" };
 const LEVEL_ORDER = { low: 0, medium: 1, high: 2, critical: 3 };
+// The same levels as the web panel: red, orange, amber, grey.
 const LEVEL_COLORS = {
   critical: colors.red,
-  high: colors.amber,
-  medium: colors.blue,
+  high: colors.orange,
+  medium: colors.amber,
   low: colors.inkFaint,
 };
+
+// Orange as text on dark: the brighter one, so it stays readable.
+function levelText(color) {
+  return color === colors.orange ? colors.orangeBright : color;
+}
 
 // Seconds as "45 с" or "3 мин"; "—" when there is nothing to measure yet.
 function formatWait(seconds) {
@@ -46,24 +52,25 @@ function sortIncidents(map) {
 
 // One number of the top bar. It flashes orange for a moment when it changes.
 function Stat({ label, value, alert }) {
+  const reduce = useReducedMotion();
   const flash = useRef(new Animated.Value(0)).current;
   const previous = useRef(value);
   useEffect(() => {
-    if (previous.current !== value && previous.current !== "—") {
+    if (!reduce && previous.current !== value && previous.current !== "—") {
       flash.setValue(1);
       Animated.timing(flash, { toValue: 0, duration: 1200, useNativeDriver: false }).start();
     }
     previous.current = value;
   }, [value]);
 
-  const color = alert ? "#ff7a70" : colors.ink;
+  const color = alert ? colors.redText : colors.ink;
   return (
     <View style={[styles.stat, alert && styles.statAlert]}>
-      <Text style={[styles.statLabel, alert && { color: "#ff7a70" }]} numberOfLines={1}>
+      <Text style={[styles.statLabel, alert && { color: colors.redText }]} numberOfLines={1}>
         {label.toUpperCase()}
       </Text>
       <Animated.Text
-        style={[styles.statValue, { color: flash.interpolate({ inputRange: [0, 1], outputRange: [color, colors.orangeBright] }) }]}
+        style={[text.number, styles.statValue, { color: flash.interpolate({ inputRange: [0, 1], outputRange: [color, colors.orangeBright] }) }]}
       >
         {value}
       </Animated.Text>
@@ -120,25 +127,26 @@ function IncidentMarker({ incident, type, selected, onPress }) {
 
 function Pill({ label, tone }) {
   const tones = {
-    green: [colors.green, colors.greenSoft],
-    red: [colors.red, colors.redSoft],
-    blue: [colors.blue, colors.blueSoft],
-    neutral: [colors.inkSoft, "rgba(255,255,255,0.05)"],
+    green: [colors.orangeBright, colors.orangeSoft, colors.orangeLine],
+    red: [colors.redText, colors.redSoft, alpha(colors.red, 0.35)],
+    blue: [colors.blueText, colors.blueSoft, colors.lineStrong],
+    neutral: [colors.inkSoft, colors.blueSoft, colors.line],
   };
-  const [color, bg] = tones[tone] || tones.neutral;
+  const [color, bg, border] = tones[tone] || tones.neutral;
   return (
-    <View style={[styles.pill, { backgroundColor: bg, borderColor: alpha(color === colors.inkSoft ? "#ffffff" : color, 0.3) }]}>
+    <View style={[styles.pill, { backgroundColor: bg, borderColor: border }]}>
       <Text style={[styles.pillText, { color }]}>{label}</Text>
     </View>
   );
 }
 
 function Ticket({ incident, selected, changedAt, onPress }) {
+  const reduce = useReducedMotion();
   const flash = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (!changedAt) return;
+    if (!changedAt || reduce) return;
     flash.setValue(1);
-    Animated.timing(flash, { toValue: 0, duration: 1600, useNativeDriver: false }).start();
+    Animated.timing(flash, { toValue: 0, duration: 1500, useNativeDriver: false }).start();
   }, [changedAt]);
 
   const level = LEVEL_COLORS[incident.level] || colors.inkFaint;
@@ -159,12 +167,15 @@ function Ticket({ incident, selected, changedAt, onPress }) {
           styles.ticket,
           { borderLeftColor: level },
           selected && styles.ticketSelected,
-          { backgroundColor: flash.interpolate({ inputRange: [0, 1], outputRange: [selected ? "#221a14" : colors.surface2, "rgba(255,107,26,0.28)"] }) },
+          {
+            backgroundColor: flash.interpolate({ inputRange: [0, 1], outputRange: [selected ? colors.surface3 : colors.surface, alpha(colors.orange, 0.22)] }),
+            shadowOpacity: flash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }),
+          },
         ]}
       >
-        <View style={[styles.score, { backgroundColor: alpha(level === colors.inkFaint ? "#ffffff" : level, level === colors.inkFaint ? 0.05 : 0.15) }]}>
-          <Text style={[styles.scoreNumber, { color: level }]}>{Math.round(incident.urgency)}</Text>
-          <Text style={[styles.scoreWord, { color: level }]}>{LEVEL_WORDS[incident.level] || incident.level}</Text>
+        <View style={[styles.score, { backgroundColor: level === colors.inkFaint ? colors.blueSoft : alpha(level, 0.15) }]}>
+          <Text style={[text.number, styles.scoreNumber, { color: levelText(level) }]}>{Math.round(incident.urgency)}</Text>
+          <Text style={[styles.scoreWord, { color: levelText(level) }]}>{LEVEL_WORDS[incident.level] || incident.level}</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={styles.ticketTop}>
@@ -366,9 +377,9 @@ export default function OperatorScreen({ onLogout }) {
           <Text style={styles.role}>Оператор 112</Text>
         </View>
         <View style={styles.headerRight}>
-          <View style={[styles.connDot, { backgroundColor: online ? colors.teal : colors.red }]} />
+          <View style={[styles.connDot, { backgroundColor: online ? colors.orange : colors.red }]} />
           <Text style={styles.connText}>{online ? "На линия" : "Няма връзка"}</Text>
-          <Pressable onPress={logout} style={styles.headerBtn} hitSlop={6}>
+          <Pressable onPress={logout} style={styles.headerBtn} hitSlop={6} accessibilityRole="button">
             <Text style={styles.headerBtnText}>Изход</Text>
           </Pressable>
         </View>
@@ -378,7 +389,7 @@ export default function OperatorScreen({ onLogout }) {
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.orange} colors={[colors.orange]} />}
       >
-        <View style={styles.stats}>
+        <Rise index={0} style={styles.stats}>
           <Stat label="Активни" value={v(s.open)} />
           <Stat label="Критични" value={v(s.critical)} alert={critical > 0} />
           <Stat label="Потвърдени" value={v(s.confirmed)} />
@@ -386,7 +397,7 @@ export default function OperatorScreen({ onLogout }) {
           <Stat label="Свободни екипи" value={stats ? s.teams_available + "/" + s.teams_total : "—"} />
           {/* "online" counts open connections per role, e.g. {"operator": 1, "citizen": 3}. */}
           <Stat label="Граждани онлайн" value={v((s.online && s.online.citizen) || 0)} />
-        </View>
+        </Rise>
 
         <View style={styles.mapBox}>
           <MapView
@@ -426,10 +437,13 @@ export default function OperatorScreen({ onLogout }) {
           </View>
         </View>
 
-        <View style={styles.section}>
+        <Rise index={1} style={styles.section}>
+          <Eyebrow style={{ paddingHorizontal: 4 }}>Опашка</Eyebrow>
           <View style={styles.sectionHead}>
-            <Text style={styles.h2}>Сигнали по спешност</Text>
-            {queue.length > 0 && <Text style={text.hint}>{queue.length}</Text>}
+            <Text style={[text.title, styles.h2]} accessibilityRole="header">
+              Сигнали по спешност
+            </Text>
+            {queue.length > 0 && <Text style={[text.number, styles.count]}>{queue.length}</Text>}
           </View>
           {queue.length === 0 ? (
             <View style={styles.empty}>
@@ -449,14 +463,14 @@ export default function OperatorScreen({ onLogout }) {
               ))}
             </View>
           )}
-        </View>
+        </Rise>
 
         <View style={styles.section}>
           <View style={styles.detail}>
             <View style={styles.detailIcon}>
               <LineIcon {...ICONS.pin} size={26} color={colors.inkFaint} strokeWidth={1.6} />
             </View>
-            <Text style={styles.detailTitle}>Изберете сигнал</Text>
+            <Text style={[text.title, styles.detailTitle]}>Изберете сигнал</Text>
             <Text style={[text.hint, { textAlign: "center", maxWidth: 280 }]}>
               Изберете сигнал от списъка или от картата, за да видите подробностите и да изпратите екип.
             </Text>
@@ -492,7 +506,7 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
-    backgroundColor: "#0e0e10",
+    backgroundColor: colors.surface,
   },
   brand: { flexDirection: "row", alignItems: "center", gap: 10 },
   role: { paddingLeft: 10, borderLeftWidth: 1, borderLeftColor: colors.lineStrong, color: colors.inkSoft, fontFamily: fonts.semibold, fontSize: 13 },
@@ -508,16 +522,16 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingVertical: 7,
     paddingHorizontal: 10,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: "rgba(255,255,255,0.02)",
+    backgroundColor: colors.surface,
   },
-  statAlert: { borderColor: "rgba(240,68,56,0.55)", backgroundColor: colors.redSoft },
-  statLabel: { color: colors.inkFaint, fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 0.4 },
-  statValue: { fontFamily: fonts.bold, fontSize: 18, marginTop: 1, fontVariant: ["tabular-nums"] },
+  statAlert: { borderColor: alpha(colors.red, 0.55), backgroundColor: colors.redSoft },
+  statLabel: { color: colors.inkFaint, fontFamily: fonts.medium, fontSize: 9, letterSpacing: 1.4 },
+  statValue: { fontSize: 24, lineHeight: 28, marginTop: 2 },
 
-  mapBox: { height: 340, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: "#0d0d0f" },
+  mapBox: { height: 340, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface2 },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 6, columnGap: 14, paddingHorizontal: 16, paddingVertical: 10 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
@@ -528,7 +542,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 2,
     borderColor: colors.orange,
-    backgroundColor: "#0b0b0c",
+    backgroundColor: colors.markerBg,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -540,7 +554,7 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     borderWidth: 2,
     borderColor: colors.orange,
-    backgroundColor: "#0b0b0c",
+    backgroundColor: colors.markerBg,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -550,11 +564,12 @@ const styles = StyleSheet.create({
   incidentWrap: { padding: 3, borderRadius: 20, borderWidth: 3, borderColor: "transparent" },
   incidentSelected: { borderColor: colors.orange },
   incidentHalo: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
-  incident: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: "#fff" },
+  incident: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.ink },
 
-  section: { paddingHorizontal: 12, marginTop: 18 },
-  sectionHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: 10, paddingHorizontal: 4 },
-  h2: { color: colors.ink, fontFamily: fonts.bold, fontSize: 16 },
+  section: { paddingHorizontal: 12, marginTop: 24 },
+  sectionHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: 14, paddingHorizontal: 4 },
+  h2: { flex: 1, fontSize: 32, lineHeight: 36 },
+  count: { color: colors.orangeBright, fontSize: 26 },
   empty: { padding: 22, borderRadius: 14, borderWidth: 1, borderStyle: "dashed", borderColor: colors.lineStrong, alignItems: "center", gap: 6 },
   emptyTitle: { color: colors.ink, fontFamily: fonts.medium, fontSize: 15 },
 
@@ -563,17 +578,20 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 10,
     paddingRight: 12,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
-    borderLeftWidth: 4,
-    borderColor: colors.line,
+    borderLeftWidth: 3,
+    borderColor: colors.lineStrong,
+    shadowColor: colors.orange,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 0 },
   },
   ticketSelected: { borderColor: colors.orange },
-  score: { width: 64, borderRadius: 9, alignItems: "center", justifyContent: "center", paddingVertical: 6 },
-  scoreNumber: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 26, fontVariant: ["tabular-nums"] },
-  scoreWord: { fontFamily: fonts.semibold, fontSize: 11, marginTop: 2 },
+  score: { width: 66, borderRadius: 12, alignItems: "center", justifyContent: "center", paddingVertical: 6 },
+  scoreNumber: { fontSize: 28, lineHeight: 32 },
+  scoreWord: { fontFamily: fonts.semibold, fontSize: 9, letterSpacing: 1, textTransform: "uppercase", marginTop: 2 },
   ticketTop: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 },
-  ticketType: { flex: 1, color: colors.ink, fontFamily: fonts.bold, fontSize: 15 },
+  ticketType: { flex: 1, color: colors.ink, fontFamily: fonts.semibold, fontSize: 16 },
   ticketTime: { color: colors.inkFaint, fontFamily: fonts.regular, fontSize: 12 },
   ticketPeople: { color: colors.inkSoft, fontFamily: fonts.regular, fontSize: 13, marginTop: 2 },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 6 },
@@ -585,7 +603,7 @@ const styles = StyleSheet.create({
     padding: 24,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.lineStrong,
     backgroundColor: colors.surface,
   },
   detailIcon: {
@@ -599,5 +617,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 14,
   },
-  detailTitle: { color: colors.ink, fontFamily: fonts.bold, fontSize: 18, marginBottom: 6 },
+  detailTitle: { fontSize: 26, lineHeight: 30, marginBottom: 6 },
 });

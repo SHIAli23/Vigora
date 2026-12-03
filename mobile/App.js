@@ -6,6 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Onest_400Regular, Onest_500Medium, Onest_600SemiBold, Onest_700Bold, useFonts } from "@expo-google-fonts/onest";
 import { Unbounded_600SemiBold } from "@expo-google-fonts/unbounded";
+import { Oswald_600SemiBold, Oswald_700Bold } from "@expo-google-fonts/oswald";
 
 import * as api from "./src/api";
 import HomeScreen from "./src/HomeScreen";
@@ -21,6 +22,8 @@ export default function App() {
     Onest_600SemiBold,
     Onest_700Bold,
     Unbounded_600SemiBold,
+    Oswald_600SemiBold,
+    Oswald_700Bold,
   });
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState(null);

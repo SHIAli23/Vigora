@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import * as api from "./api";
 import { colors, fonts } from "./theme";
-import { Button, Radar, Wordmark, text } from "./ui";
+import { Button, Eyebrow, GiantWordmark, Radar, Rise, Wordmark, text } from "./ui";
 
 const DEMO = [
   ["citizen1", "Иван"],
@@ -71,18 +71,25 @@ export default function LoginScreen({ onLogin }) {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+      <GiantWordmark />
       <ScrollView
         contentContainerStyle={[styles.page, { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24 }]}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.card}>
           <View style={styles.cardLine} />
-          <View style={{ alignItems: "center" }}>
-            <Radar size={170} />
-            <Wordmark size={32} />
-            <Text style={styles.appName}>Граждани</Text>
+          <View style={styles.radar}>
+            <Radar size={150} />
           </View>
+          <Wordmark size={26} />
+          <Rise index={0} style={styles.head}>
+            <Eyebrow>Граждани</Eyebrow>
+            <Text style={[text.title, styles.title]} accessibilityRole="header">
+              {registering ? "Регистрация" : "Вход за граждани"}
+            </Text>
+          </Rise>
 
+          <Rise index={1}>
           {registering && (
             <Field label="Име и фамилия" value={fullName} onChangeText={setFullName} autoComplete="name" maxLength={100} />
           )}
@@ -106,25 +113,27 @@ export default function LoginScreen({ onLogin }) {
 
           {!!error && <Text style={[text.error, { marginBottom: 12 }]}>{error}</Text>}
 
-          <Button title={registering ? "Регистрация" : "Вход"} onPress={() => submit()} busy={busy} />
+          <Button title={registering ? "Регистрация" : "Вход"} onPress={() => submit()} busy={busy} style={{ marginTop: 4 }} />
           <Button
-            variant="quiet"
+            variant="ghost"
             title={registering ? "Вече имате акаунт? Вход" : "Нямате акаунт? Регистрация"}
             onPress={() => {
               setRegistering(!registering);
               setError("");
             }}
-            style={{ marginTop: 6 }}
+            style={{ marginTop: 10 }}
+            textStyle={{ fontSize: 15 }}
           />
+          </Rise>
 
           {!registering && (
-            <View style={styles.demo}>
+            <Rise index={2} style={styles.demo}>
               <Text style={text.hint}>Демо акаунти. На различни телефони влезте като различни хора.</Text>
               <View style={styles.demoList}>
                 {DEMO.map(([user, name]) => (
                   <Pressable
                     key={user}
-                    style={({ pressed }) => [styles.chip, pressed && { backgroundColor: colors.orangeSoft, borderColor: colors.orange }]}
+                    style={({ pressed }) => [styles.chip, pressed && { borderColor: colors.orange, backgroundColor: colors.orangeSoft }]}
                     onPress={() => {
                       setUsername(user);
                       setPassword("citizen123");
@@ -138,7 +147,7 @@ export default function LoginScreen({ onLogin }) {
               <Text style={[text.hint, { marginTop: 16 }]}>Оператор</Text>
               <View style={styles.demoList}>
                 <Pressable
-                  style={({ pressed }) => [styles.chip, pressed && { backgroundColor: colors.orangeSoft, borderColor: colors.orange }]}
+                  style={({ pressed }) => [styles.chip, pressed && { borderColor: colors.orange, backgroundColor: colors.orangeSoft }]}
                   onPress={() => {
                     setUsername("operator");
                     setPassword("operator123");
@@ -148,7 +157,7 @@ export default function LoginScreen({ onLogin }) {
                   <Text style={styles.chipText}>Оператор 112</Text>
                 </Pressable>
               </View>
-            </View>
+            </Rise>
           )}
         </View>
 
@@ -183,19 +192,21 @@ const styles = StyleSheet.create({
   page: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 16 },
   card: {
     padding: 24,
-    paddingTop: 22,
-    borderRadius: 26,
+    paddingTop: 20,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: "rgba(18,18,20,0.92)",
-    shadowColor: "#000",
-    shadowOpacity: 0.8,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: 20 },
-    elevation: 12,
+    backgroundColor: "rgba(16,12,10,0.94)",
+    shadowColor: colors.orange,
+    shadowOpacity: 0.25,
+    shadowRadius: 40,
+    shadowOffset: { width: 0, height: 24 },
+    elevation: 10,
   },
-  cardLine: { position: "absolute", top: -1, left: "22%", right: "22%", height: 1, backgroundColor: "rgba(255,107,26,0.7)" },
-  appName: { color: colors.inkSoft, fontFamily: fonts.regular, fontSize: 15, marginTop: 2, marginBottom: 22 },
+  cardLine: { position: "absolute", top: -1, left: "22%", right: "22%", height: 1, backgroundColor: colors.orangeLineStrong },
+  radar: { marginLeft: -20, marginBottom: 2 },
+  head: { marginTop: 26, marginBottom: 24 },
+  title: { fontSize: 44, lineHeight: 46 },
   field: { marginBottom: 14 },
   input: {
     minHeight: 50,
@@ -203,22 +214,24 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.lineStrong,
-    backgroundColor: "rgba(0,0,0,0.35)",
+    backgroundColor: "rgba(255,255,255,0.03)",
     color: colors.ink,
     fontFamily: fonts.regular,
     fontSize: 16,
   },
-  inputFocused: { borderColor: colors.orange, backgroundColor: "rgba(255,107,26,0.06)" },
+  inputFocused: { borderColor: colors.orange, backgroundColor: "rgba(212,98,26,0.06)" },
   demo: { marginTop: 20, paddingTop: 18, borderTopWidth: 1, borderTopColor: colors.line },
   demoList: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
+  // Demo accounts as small outlined chips.
   chip: {
-    paddingVertical: 8,
+    minHeight: 36,
+    justifyContent: "center",
     paddingHorizontal: 14,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.lineStrong,
-    backgroundColor: "rgba(255,255,255,0.04)",
+    backgroundColor: "transparent",
   },
-  chipText: { color: colors.ink, fontFamily: fonts.semibold, fontSize: 14 },
+  chipText: { color: colors.ink, fontFamily: fonts.medium, fontSize: 14 },
   server: { flexDirection: "row", justifyContent: "center", marginTop: 18 },
 });
