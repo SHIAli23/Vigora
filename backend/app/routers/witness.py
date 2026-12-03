@@ -21,7 +21,7 @@ from app.database import get_db, utcnow
 from app.deps import require_role
 from app.models import ANSWER_NO, ANSWER_YES, CITIZEN, OPEN_STATUSES, Incident, User, WitnessRequest
 from app.rules import WITNESS_ANSWER_WINDOW_MIN
-from app.services import photo_model, photo_origin
+from app.services import language, photo_model, photo_origin
 from app.services.incidents import add_event
 from app.services.photo_analysis import analyze_photo
 from app.services.photos import known_hashes, record_photo_check, save_photo
@@ -58,7 +58,8 @@ def pending_questions(
         )
         .order_by(WitnessRequest.asked_at.desc())
     ).all()
-    return [question_view(request) for request in requests]
+    lang = language.of(user.id, db)
+    return [question_view(request, lang) for request in requests]
 
 
 @router.post("/{request_id}")

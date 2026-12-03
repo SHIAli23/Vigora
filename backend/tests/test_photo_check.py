@@ -252,7 +252,7 @@ def test_report_photo_check_in_detail_and_urgency(client):
     assert photo_check["name"] == detail["reports"][0]["photo"]
     assert photo_check["level"] == "ok"
     assert detail["photo_warning"] is False
-    assert {"label": "Има снимка", "points": 5} in detail["urgency_breakdown"]
+    assert {"label": "Има снимка", "points": 5, "key": "photo", "params": {}} in detail["urgency_breakdown"]
 
 
 def test_only_suspicious_photos_give_no_points(client):
@@ -265,7 +265,7 @@ def test_only_suspicious_photos_give_no_points(client):
     assert detail["photo_warning"] is True
     labels = [part["label"] for part in detail["urgency_breakdown"]]
     assert "Има снимка" not in labels
-    assert {"label": "Снимката е съмнителна", "points": 0} in detail["urgency_breakdown"]
+    assert {"label": "Снимката е съмнителна", "points": 0, "key": "photoSuspicious", "params": {}} in detail["urgency_breakdown"]
 
 
 def test_one_good_photo_is_enough_for_points(client):
@@ -277,7 +277,7 @@ def test_one_good_photo_is_enough_for_points(client):
 
     detail = incident_detail(client, first["incident_id"])
     assert [c["level"] for c in detail["photo_checks"]] == ["warning", "check"]
-    assert {"label": "Има снимка", "points": 5} in detail["urgency_breakdown"]
+    assert {"label": "Има снимка", "points": 5, "key": "photo", "params": {}} in detail["urgency_breakdown"]
 
 
 def test_witness_photo_is_compared_with_the_incident_point(client):

@@ -6,7 +6,6 @@
   var STATS_EVERY_MS = 15000;
   var INCIDENTS_EVERY_MS = 30000; // waiting time raises the urgency, so reload now and then
   var OPEN_STATUSES = ["new", "assigned", "accepted", "on_scene"];
-  var LEVEL_WORDS = { critical: "критичен", high: "висок", medium: "среден", low: "нисък" };
   var LEVEL_ORDER = { low: 0, medium: 1, high: 2, critical: 3 };
 
   var loginScreen = document.getElementById("login-screen");
@@ -17,6 +16,7 @@
   var queueCount = document.getElementById("queue-count");
 
   var socket = null;
+  var online = null; // the connection state shown; null while connecting
   var statsTimer = null;
   var incidentsTimer = null;
   var statsRequest = 0; // only the newest answer may draw the stats
@@ -32,11 +32,31 @@
   var changedIds = new Set(); // tickets to highlight once on the next draw
   var newIds = new Set(); // new incidents: they drop in with a short orange glow on the next draw
 
+  // Every text on screen comes from the dictionaries (shared/i18n.js and texts.js); values from
+  // the server (types, statuses, levels, team kinds) by their key.
+  var esc = Vigora.escapeHtml;
+
+  function t(key, params) {
+    return Vigora.t(key, params);
+  }
+
+  function levelWord(level) {
+    return Vigora.label("level", level, level);
+  }
+
+  function typeLabel(item) {
+    return Vigora.label("type", item.type, item.type_label);
+  }
+
+  function statusLabel(item) {
+    return Vigora.label("status", item.status, item.status_label);
+  }
+
   // ---------- Login ----------
 
   Vigora.setupLogin({ role: "operator", onSuccess: startPanel });
 
-  // The profile builds its button and its panel; its "Изход" button is #logout below.
+  // The profile builds its button and its panel; its log-out button is #logout below.
   VigoraProfile.setup({ panel: true });
 
   document.getElementById("logout").addEventListener("click", function () {
@@ -48,19 +68,20 @@
     Vigora.reveal(loginScreen);
   });
 
-  function setConnection(online) {
-    connLabel.classList.toggle("online", online);
-    connLabel.classList.toggle("offline", !online);
-    connLabel.textContent = online ? "На линия" : "Няма връзка";
+  function setConnection(value) {
+    online = value;
+    connLabel.classList.toggle("online", online === true);
+    connLabel.classList.toggle("offline", online !== true);
+    connLabel.textContent = t(online === null ? "conn.connecting" : online ? "conn.online" : "conn.offline");
   }
 
   // ---------- Stats ----------
 
-  // Seconds as "45 с" or "3 мин"; "—" when there is nothing to measure yet.
+  // Seconds as "45 s" or "3 min"; "—" when there is nothing to measure yet.
   function formatWait(seconds) {
     if (seconds == null) return "—";
-    if (seconds < 60) return seconds + " с";
-    return Math.round(seconds / 60) + " мин";
+    if (seconds < 60) return t("o.wait.s", { value: seconds });
+    return t("o.wait.min", { value: Math.round(seconds / 60) });
   }
 
   function setStat(id, value) {
@@ -77,11 +98,14 @@
     }
   }
 
+  var lastStats = null; // drawn again when the language changes (the waiting time has a unit)
+
   async function loadStats() {
     var request = ++statsRequest;
     try {
       var stats = await Vigora.request("/api/stats");
       if (request !== statsRequest) return;
+      lastStats = stats;
       setStat("stat-open", stats.open);
       setStat("stat-critical", stats.critical);
       setStat("stat-confirmed", stats.confirmed);
@@ -109,21 +133,25 @@
     return (incident.reports_count - 1) + incident.witness_yes;
   }
 
+  function affectedText(count) {
+    return count > 0 ? t("o.affected", { count: count }) : t("o.affectedUnknown");
+  }
+
   function pillsHtml(incident) {
     var pills = [];
     if (incident.confirmed) {
-      pills.push('<span class="pill pill-green">Потвърден от ' + Vigora.escapeHtml(Vigora.people(confirmations(incident))) + "</span>");
+      pills.push('<span class="pill pill-green">' + esc(t("o.confirmedBy", { people: Vigora.people(confirmations(incident)) })) + "</span>");
     } else if (incident.witnesses_asked > 0) {
-      pills.push('<span class="pill">Чака свидетели (' + incident.witnesses_asked + ")</span>");
+      pills.push('<span class="pill">' + esc(t("o.waitingWitnesses", { count: incident.witnesses_asked })) + "</span>");
     }
     if (incident.witness_no > 0) {
-      pills.push('<span class="pill pill-red">Отхвърлен от ' + Vigora.escapeHtml(Vigora.people(incident.witness_no)) + "</span>");
+      pills.push('<span class="pill pill-red">' + esc(t("o.deniedBy", { people: Vigora.people(incident.witness_no) })) + "</span>");
     }
-    if (incident.has_photo) pills.push('<span class="pill">Снимка</span>');
-    if (incident.photo_warning) pills.push('<span class="pill pill-red">Съмнителна снимка</span>');
-    if (incident.photo_mismatch) pills.push('<span class="pill pill-amber">Снимката не съвпада</span>');
+    if (incident.has_photo) pills.push('<span class="pill">' + esc(t("o.pill.photo")) + "</span>");
+    if (incident.photo_warning) pills.push('<span class="pill pill-red">' + esc(t("o.pill.photoWarning")) + "</span>");
+    if (incident.photo_mismatch) pills.push('<span class="pill pill-amber">' + esc(t("o.pill.photoMismatch")) + "</span>");
     if (incident.assigned_team) {
-      pills.push('<span class="pill pill-blue">' + Vigora.escapeHtml(incident.status_label) + "</span>");
+      pills.push('<span class="pill pill-blue">' + esc(statusLabel(incident)) + "</span>");
     }
     return pills.length ? '<span class="ticket-pills">' + pills.join("") + "</span>" : "";
   }
@@ -133,17 +161,15 @@
     if (incident.id === selectedId) classes.push("selected");
     if (newIds.has(incident.id)) classes.push("is-new");
     else if (changedIds.has(incident.id)) classes.push("changed");
-    var affected = incident.people_affected > 0
-      ? incident.people_affected + " засегнати"
-      : "Брой засегнати не е посочен";
-    var level = LEVEL_WORDS[incident.level] || incident.level;
+    var affected = affectedText(incident.people_affected);
+    var level = levelWord(incident.level);
     return (
       '<button type="button" class="' + classes.join(" ") + '" data-id="' + incident.id + '"' +
       ' aria-pressed="' + (incident.id === selectedId) + '"' +
-      ' aria-label="' + Vigora.escapeHtml(incident.type_label + ", спешност " + Math.round(incident.urgency) + ", " + level) + '">' +
+      ' aria-label="' + esc(t("o.ticketLabel", { type: typeLabel(incident), score: Math.round(incident.urgency), level: level })) + '">' +
       '<span class="ticket-score"><b>' + Math.round(incident.urgency) + "</b><small>" + Vigora.escapeHtml(level) + "</small></span>" +
       '<span class="ticket-body">' +
-      '<span class="ticket-top"><span class="ticket-type">' + Vigora.escapeHtml(incident.type_label) + "</span>" +
+      '<span class="ticket-top"><span class="ticket-type">' + esc(typeLabel(incident)) + "</span>" +
       '<span class="ticket-time">' + Vigora.escapeHtml(Vigora.timeAgo(incident.created_at)) + "</span></span>" +
       '<span class="ticket-people">' + Vigora.escapeHtml(affected) + "</span>" +
       pillsHtml(incident) +
@@ -156,8 +182,8 @@
     queueCount.textContent = list.length ? String(list.length) : "";
     if (!list.length) {
       queueList.innerHTML =
-        '<div class="queue-empty"><p>Няма активни сигнали.</p>' +
-        '<p class="hint">Новите ще се появят тук автоматично.</p></div>';
+        '<div class="queue-empty"><p>' + esc(t("o.queue.empty")) + "</p>" +
+        '<p class="hint">' + esc(t("o.queue.emptyHint")) + "</p></div>";
     } else {
       var scroll = queueList.scrollTop;
       queueList.innerHTML = list.map(ticketHtml).join("");
@@ -177,8 +203,8 @@
 
   function incidentTooltip(incident) {
     return (
-      "<b>" + Vigora.escapeHtml(incident.type_label) + "</b><br>" +
-      "Спешност " + Math.round(incident.urgency) + " · " + Vigora.escapeHtml(LEVEL_WORDS[incident.level] || incident.level)
+      "<b>" + esc(typeLabel(incident)) + "</b><br>" +
+      esc(t("o.urgencyLine", { score: Math.round(incident.urgency), level: levelWord(incident.level) }))
     );
   }
 
@@ -237,10 +263,9 @@
   // Situation guide of the open incident (GET /api/incidents/{id}/guide), kept apart from the detail.
   var guide = null;
   var guideRequest = 0;
-  var guideStepsOpen = false; // "Какво вижда подателят" stays open across live updates
+  var guideStepsOpen = false; // "what the reporter sees" stays open across live updates
   var askingKeys = new Set(); // questions being sent right now
-  var guideTimer = null; // ends the "анализира се…" spinner when the model's time is up
-  var AUTO_SOURCE = "автоматичен анализ";
+  var guideTimer = null; // ends the "analysing…" spinner when the model's time is up
   // The model gets about this long on the server (GUIDE_MODEL_TIMEOUT_S, 60 s by default).
   var MODEL_WAIT_MS = 60000;
   var MODEL_SEEN_KEY = "vigora.operator.guideModelSeen";
@@ -252,7 +277,7 @@
       guideStepsOpen = false;
       askingKeys.clear();
       resetChat();
-      detailBody.innerHTML = '<p class="hint detail-loading">Зареждане…</p>';
+      detailBody.innerHTML = '<p class="hint detail-loading">' + esc(t("common.loading")) + "</p>";
       // Another incident: the panel slides in (short, and it never waits for anything).
       detailBody.classList.remove("slide-in");
       void detailBody.offsetWidth;
@@ -305,28 +330,37 @@
   }
 
   function headerHtml(d) {
-    var level = LEVEL_WORDS[d.level] || d.level;
-    var status = Vigora.escapeHtml(d.status_label) +
-      (d.assigned_team ? ": " + Vigora.escapeHtml(d.assigned_team.name) : "");
+    var level = levelWord(d.level);
+    var status = statusLabel(d) + (d.assigned_team ? ": " + d.assigned_team.name : "");
     return (
-      '<header class="detail-head level-' + Vigora.escapeHtml(d.level) + '">' +
-      '<span class="ticket-score detail-score"><b>' + Math.round(d.urgency) + "</b><small>" + Vigora.escapeHtml(level) + "</small></span>" +
-      '<div class="detail-title"><h2>' + Vigora.escapeHtml(d.type_label) + "</h2>" +
-      "<p>" + status + ". Получен в " + Vigora.clock(d.created_at) + ".</p></div>" +
-      '<button type="button" class="btn btn-small btn-quiet detail-replay" data-action="replay">Повторение</button>' +
-      '<button type="button" class="detail-close" data-action="close" aria-label="Затвори детайлите">' +
+      '<header class="detail-head level-' + esc(d.level) + '">' +
+      '<span class="ticket-score detail-score"><b>' + Math.round(d.urgency) + "</b><small>" + esc(level) + "</small></span>" +
+      '<div class="detail-title"><h2>' + esc(typeLabel(d)) + "</h2>" +
+      "<p>" + esc(t("o.received", { status: status, time: Vigora.clock(d.created_at) })) + "</p>" +
+      // Under the title, so a long type name keeps the full width of the column.
+      '<button type="button" class="btn btn-small btn-quiet detail-replay" data-action="replay">' + esc(t("o.replay")) + "</button></div>" +
+      '<button type="button" class="detail-close" data-action="close" aria-label="' + esc(t("o.closeDetail")) + '">' +
       '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
       "</button></header>"
     );
   }
 
+  // An urgency reason by the key the server sends with it; an unknown one keeps its own label.
+  function reasonText(item) {
+    if (!item.key || !VigoraI18n.has("urgency." + item.key)) return item.label;
+    var params = {};
+    Object.keys(item.params || {}).forEach(function (name) { params[name] = item.params[name]; });
+    if (item.key === "type") params.type = Vigora.label("type", params.type, params.type);
+    return t("urgency." + item.key, params);
+  }
+
   function breakdownHtml(d) {
     var rows = (d.urgency_breakdown || []).map(function (item) {
-      return "<tr><td>" + Vigora.escapeHtml(item.label) + '</td><td class="num">' + signed(item.points) + "</td></tr>";
+      return "<tr><td>" + esc(reasonText(item)) + '</td><td class="num">' + signed(item.points) + "</td></tr>";
     });
-    rows.push('<tr class="total"><td>Общо</td><td class="num">' + Math.round(d.urgency) + "</td></tr>");
+    rows.push('<tr class="total"><td>' + esc(t("o.total")) + '</td><td class="num">' + Math.round(d.urgency) + "</td></tr>");
     return (
-      '<section class="detail-section"><h3>Защо е с тази спешност</h3>' +
+      '<section class="detail-section"><h3>' + esc(t("o.why")) + "</h3>" +
       '<table class="breakdown"><tbody>' + rows.join("") + "</tbody></table></section>"
     );
   }
@@ -335,26 +369,24 @@
     var asked = d.witnesses_asked;
     var body;
     if (!asked) {
-      body = '<p class="hint">Нямаше хора наблизо, споделили местоположение.</p>';
+      body = '<p class="hint">' + esc(t("o.noWitnesses")) + "</p>";
     } else {
       var waiting = Math.max(0, asked - d.witness_yes - d.witness_no - d.witness_unsure);
       var part = function (n, cls) {
         return n ? '<i class="' + cls + '" style="width:' + (n / asked) * 100 + '%"></i>' : "";
       };
       body =
-        '<div class="witness-bar" role="img" aria-label="Отговори на свидетели">' +
+        '<div class="witness-bar" role="img" aria-label="' + esc(t("o.witnessBar")) + '">' +
         part(d.witness_yes, "yes") + part(d.witness_no, "no") + part(d.witness_unsure, "unsure") + part(waiting, "waiting") +
         "</div>" +
-        '<p class="witness-counts"><span>Да: <b>' + d.witness_yes + "</b></span><span>Не: <b>" + d.witness_no +
-        "</b></span><span>Не виждат: <b>" + d.witness_unsure + "</b></span><span>Чакат: <b>" + waiting + "</b></span></p>";
+        '<p class="witness-counts"><span>' + esc(t("o.w.yes")) + " <b>" + d.witness_yes + "</b></span><span>" +
+        esc(t("o.w.no")) + " <b>" + d.witness_no + "</b></span><span>" + esc(t("o.w.unsure")) + " <b>" +
+        d.witness_unsure + "</b></span><span>" + esc(t("o.w.waiting")) + " <b>" + waiting + "</b></span></p>";
     }
     if (d.reports_count > 1) {
-      var others = d.reports_count - 1;
-      body += '<p class="witness-more">' +
-        (others === 1 ? "Още 1 човек е подал" : "Още " + others + " души са подали") +
-        " отделен сигнал за същото място.</p>";
+      body += '<p class="witness-more">' + esc(t("o.moreReports", { count: d.reports_count - 1 })) + "</p>";
     }
-    return '<section class="detail-section"><h3>Свидетели наблизо</h3>' + body + "</section>";
+    return '<section class="detail-section"><h3>' + esc(t("o.witnesses")) + "</h3>" + body + "</section>";
   }
 
   function teamsHtml(d) {
@@ -364,30 +396,33 @@
       ? list.map(function (team, i) {
           return (
             '<li class="candidate glow-card' + (i === 0 ? " preferred" : "") + '">' +
-            '<span class="candidate-main"><b>' + Vigora.escapeHtml(team.name) + "</b>" +
-            (i === 0 ? '<span class="pill pill-orange">Препоръчан</span>' : "") +
-            '<small>' + Vigora.escapeHtml(team.kind_label) + " · " + Vigora.escapeHtml(Vigora.formatDistance(team.distance_m)) +
-            " · около " + team.eta_min + " мин</small></span>" +
+            '<span class="candidate-main"><b>' + esc(team.name) + "</b>" +
+            (i === 0 ? '<span class="pill pill-orange">' + esc(t("o.recommended")) + "</span>" : "") +
+            "<small>" + esc(t("o.teamMeta", {
+              kind: Vigora.label("teamKind", team.kind, team.kind_label),
+              distance: Vigora.formatDistance(team.distance_m),
+              eta: team.eta_min,
+            })) + "</small></span>" +
             '<button type="button" class="btn btn-small ' + (i === 0 ? "btn-primary" : "btn-quiet") + '"' +
-            ' data-action="assign" data-team="' + team.id + '"' + (canAssign && !busy ? "" : " disabled") + ">Изпрати</button></li>"
+            ' data-action="assign" data-team="' + team.id + '"' + (canAssign && !busy ? "" : " disabled") + ">" +
+            esc(t("o.send")) + "</button></li>"
           );
         }).join("")
-      : '<li class="hint">Няма свободен подходящ екип в момента.</li>';
-    return '<section class="detail-section"><h3>Екипи</h3><ul class="candidates">' + body + "</ul></section>";
+      : '<li class="hint">' + esc(t("o.noTeam")) + "</li>";
+    return '<section class="detail-section"><h3>' + esc(t("o.teams")) + '</h3><ul class="candidates">' + body + "</ul></section>";
   }
 
   function reportsHtml(d) {
     var items = d.reports.map(function (r) {
-      var affected = r.people_affected > 0 ? r.people_affected + " засегнати" : "Брой засегнати не е посочен";
       return (
         '<li class="report"><p class="report-text' + (r.description ? "" : " empty") + '">' +
-        Vigora.escapeHtml(r.description || "Без описание") + "</p>" +
-        '<p class="report-meta">' + Vigora.clock(r.created_at) + " · " + Vigora.escapeHtml(affected) +
-        " · доверие на подателя: " + Math.round(r.reporter_trust) + "/100</p></li>"
+        esc(r.description || t("o.noDescription")) + "</p>" +
+        '<p class="report-meta">' + Vigora.clock(r.created_at) + " · " + esc(affectedText(r.people_affected)) +
+        " · " + esc(t("o.trust", { value: Math.round(r.reporter_trust) })) + "</p></li>"
       );
     });
     return (
-      '<section class="detail-section"><h3>Сигнали от граждани (' + d.reports.length + ")</h3>" +
+      '<section class="detail-section"><h3>' + esc(t("o.reports", { count: d.reports.length })) + "</h3>" +
       '<ul class="reports">' + items.join("") + "</ul></section>"
     );
   }
@@ -399,9 +434,9 @@
 
   // What the photo check found, by level. Signals for the operator, never a verdict.
   var PHOTO_LEVELS = {
-    ok: { text: "Изглежда истинска", pill: "pill-green" },
-    check: { text: "Провери", pill: "pill-amber" },
-    warning: { text: "Внимание", pill: "pill-red" },
+    ok: { key: "o.photo.ok", pill: "pill-green" },
+    check: { key: "o.photo.check", pill: "pill-amber" },
+    warning: { key: "o.photo.warning", pill: "pill-red" },
   };
 
   // Photo name -> {level, reasons}. Photos saved before checks existed have none.
@@ -414,7 +449,7 @@
   function photoBadgeHtml(check) {
     var level = check && PHOTO_LEVELS[check.level];
     if (!level) return "";
-    return '<span class="pill ' + level.pill + ' photo-badge">' + Vigora.escapeHtml(level.text) + "</span>";
+    return '<span class="pill ' + level.pill + ' photo-badge">' + esc(t(level.key)) + "</span>";
   }
 
   // Photo name -> what our trained classifier saw. Only when the photo check with the model is on.
@@ -424,19 +459,21 @@
     return analyses;
   }
 
-  // "Модел: пожар (92%) — съвпада". Green when it matches, amber when it does not, grey otherwise.
+  // "Model: fire (92%) — matches". Green when it matches, amber when it does not, grey otherwise.
+  // The label and the verdict by key; the model's own description stays in the tooltip.
   function photoModelHtml(analysis) {
     if (!analysis) return "";
-    var text = "Модел: " + analysis.label_bg + " (" + Math.round(analysis.confidence * 100) + "%)";
+    var label = VigoraI18n.has("o.modelLabel." + analysis.label) ? t("o.modelLabel." + analysis.label) : analysis.label_bg;
+    var text = t("o.model", { label: label, percent: Math.round(analysis.confidence * 100) });
     var tone = "photo-model-neutral";
     if (analysis.matches === true) {
-      text += " — съвпада";
+      text += " — " + t("o.model.match");
       tone = "photo-model-match";
     } else if (analysis.matches === false) {
-      text += " — не съвпада със сигнала";
+      text += " — " + t("o.model.mismatch");
       tone = "photo-model-mismatch";
     } else if (analysis.verdict) {
-      text += " — " + analysis.verdict;
+      text += " — " + t("o.model.unsure");
     }
     return '<span class="photo-model ' + tone + '" title="' + Vigora.escapeHtml(analysis.description) + '">' +
       Vigora.escapeHtml(text) + "</span>";
@@ -449,10 +486,11 @@
     return origins;
   }
 
-  // "Произход: вероятно генерирана (84%)", coloured by level: green ok, amber check, red warning.
+  // "Origin: probably generated (84%)", coloured by level: green ok, amber check, red warning.
   function photoOriginHtml(origin) {
     if (!origin) return "";
-    var text = "Произход: " + origin.short;
+    var known = origin.key && VigoraI18n.has("o.origin." + origin.key);
+    var text = t("o.origin", { text: known ? t("o.origin." + origin.key) : origin.short });
     if (origin.confidence !== null && origin.confidence !== undefined) {
       text += " (" + Math.round(origin.confidence * 100) + "%)";
     }
@@ -462,7 +500,8 @@
 
   function photoOriginReasonsHtml(origin) {
     if (!origin || !origin.reasons.length) return "";
-    return '<p class="photo-origin-reasons">' + Vigora.escapeHtml(origin.text + ": " + origin.reasons.join("; ")) + "</p>";
+    var title = origin.key && VigoraI18n.has("o.originTitle." + origin.key) ? t("o.originTitle." + origin.key) : origin.text;
+    return '<p class="photo-origin-reasons">' + esc(title + ": " + origin.reasons.join("; ")) + "</p>";
   }
 
   function photoReasonsHtml(check) {
@@ -485,7 +524,7 @@
       return (
         '<div class="photo-item">' +
         '<button type="button" class="photo" data-action="photo" data-name="' + Vigora.escapeHtml(name) + '"' +
-        ' aria-label="' + Vigora.escapeHtml("Отвори снимката" + (level ? " (" + level.text + ")" : "")) + '">' +
+        ' aria-label="' + esc(t("o.openPhoto") + (level ? " (" + t(level.key) + ")" : "")) + '">' +
         (url ? '<img src="' + url + '" alt="">' : '<span class="photo-loading"></span>') +
         "</button>" +
         photoBadgeHtml(check) +
@@ -495,9 +534,9 @@
       );
     });
     return (
-      '<section class="detail-section"><h3>Снимки</h3>' +
-      '<p class="photos-note">Проверката показва сигнали, не присъда.</p>' +
-      (origins.size ? '<p class="photos-note photos-note-origin">Подсказка, не присъда.</p>' : "") +
+      '<section class="detail-section"><h3>' + esc(t("o.photos")) + "</h3>" +
+      '<p class="photos-note">' + esc(t("o.photosNote")) + "</p>" +
+      (origins.size ? '<p class="photos-note photos-note-origin">' + esc(t("o.originNote")) + "</p>" : "") +
       '<div class="photos">' + items.join("") + "</div></section>"
     );
   }
@@ -505,22 +544,23 @@
   function actionsHtml() {
     return (
       '<section class="detail-section detail-actions">' +
-      '<button type="button" class="btn btn-primary" data-action="resolve"' + (busy ? " disabled" : "") + ">Приключи</button>" +
-      '<button type="button" class="btn btn-quiet btn-outline-danger" data-action="false"' + (busy ? " disabled" : "") + ">Фалшив сигнал</button>" +
+      '<button type="button" class="btn btn-primary" data-action="resolve"' + (busy ? " disabled" : "") + ">" + esc(t("o.resolve")) + "</button>" +
+      '<button type="button" class="btn btn-quiet btn-outline-danger" data-action="false"' + (busy ? " disabled" : "") + ">" +
+      esc(t("o.falseReport")) + "</button>" +
       "</section>"
     );
   }
 
   function historyHtml(d) {
     var items = d.events.map(function (e) {
-      return '<li><time>' + Vigora.clock(e.created_at) + "</time><span>" + Vigora.escapeHtml(e.text) + "</span></li>";
+      return "<li><time>" + Vigora.clock(e.created_at) + "</time><span>" + esc(VigoraHistory.text(e, e.text)) + "</span></li>";
     });
-    return '<section class="detail-section"><h3>История</h3><ol class="history">' + items.join("") + "</ol></section>";
+    return '<section class="detail-section"><h3>' + esc(t("o.history")) + '</h3><ol class="history">' + items.join("") + "</ol></section>";
   }
 
   // ---------- Guide chat with the people who reported ----------
   //
-  // One DOM node for the whole incident, moved into the "Насоки" section on every render, so
+  // One DOM node for the whole incident, moved into the guide section on every render, so
   // a live update never wipes what the operator is typing.
 
   var OPERATOR_CHAT_MAX = 300;
@@ -532,22 +572,24 @@
   var chatNode = document.createElement("div");
   chatNode.className = "op-chat";
   chatNode.innerHTML =
-    '<h4 class="guide-subtitle" id="op-chat-title">Чат с подателя</h4>' +
-    '<div class="op-chat-tabs hidden" role="tablist" aria-label="Податели"></div>' +
+    '<h4 class="guide-subtitle" id="op-chat-title" data-i18n="o.chat.title"></h4>' +
+    '<div class="op-chat-tabs hidden" role="tablist" data-i18n-attr="aria-label:o.chat.tabs"></div>' +
     '<div class="op-chat-list" role="log" aria-live="polite" aria-relevant="additions" ' +
-    'aria-labelledby="op-chat-title" tabindex="0"><p class="hint">Зареждане…</p></div>' +
+    'aria-labelledby="op-chat-title" tabindex="0"><p class="hint" data-i18n="common.loading"></p></div>' +
     '<p class="error-text op-chat-error hidden" role="alert"></p>' +
     '<form class="chat-form op-chat-form" novalidate>' +
     '<div class="chat-input-wrap">' +
-    '<label for="op-chat-input" class="sr-only">Съобщение до подателя</label>' +
+    '<label for="op-chat-input" class="sr-only" data-i18n="o.chat.label"></label>' +
     '<textarea id="op-chat-input" class="chat-input" rows="1" maxlength="300" autocomplete="off" ' +
-    'placeholder="Напишете на подателя…" aria-describedby="op-chat-count"></textarea>' +
+    'data-i18n-attr="placeholder:o.chat.placeholder" aria-describedby="op-chat-count"></textarea>' +
     '<span id="op-chat-count" class="chat-count" aria-live="off"><span>0</span>/300</span>' +
     "</div>" +
-    '<button type="submit" class="btn btn-primary chat-send" aria-label="Изпрати съобщението на подателя">' +
+    '<button type="submit" class="btn btn-primary chat-send" data-i18n-attr="aria-label:o.chat.send">' +
     '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" ' +
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>' +
     "</button></form>";
+
+  VigoraI18n.apply(chatNode); // not in the page yet, so filled here (and again on a new language)
 
   var chatTabs = chatNode.querySelector(".op-chat-tabs");
   var chatList = chatNode.querySelector(".op-chat-list");
@@ -573,7 +615,7 @@
     chatInput.value = "";
     chatTabs.innerHTML = "";
     chatTabs.classList.add("hidden");
-    chatList.innerHTML = '<p class="hint">Зареждане…</p>';
+    chatList.innerHTML = '<p class="hint">' + esc(t("common.loading")) + "</p>";
     showChatError("");
     updateChatForm();
   }
@@ -605,7 +647,8 @@
       return (
         '<button type="button" role="tab" class="op-chat-tab' + (danger ? " danger" : "") + '" data-chat-tab="' + r.id +
         '" aria-selected="' + selected + '" tabindex="' + (selected ? 0 : -1) + '">' +
-        "Подател " + r.number + (danger ? ' <span class="op-chat-danger-dot" aria-label="има опасност"></span>' : "") +
+        esc(t("o.chat.tab", { number: r.number })) +
+        (danger ? ' <span class="op-chat-danger-dot" aria-label="' + esc(t("o.chat.danger")) + '"></span>' : "") +
         "</button>"
       );
     }).join("");
@@ -621,7 +664,7 @@
     var waiting = VigoraChat.waitingIds(messages);
     chatList.innerHTML = messages.length
       ? messages.map(function (m) { return chatMessageHtml(m, waiting, false); }).join("")
-      : '<p class="hint">Още няма съобщения.</p>';
+      : '<p class="hint">' + esc(t("o.chat.empty")) + "</p>";
     chatList.scrollTop = chatList.scrollHeight;
   }
 
@@ -688,7 +731,7 @@
     if (!tab) return;
     chatTab = Number(tab.dataset.chatTab);
     renderChat();
-    renderDetail(); // "Попитай подателя" now sends to this person
+    renderDetail(); // "ask the reporter" now sends to this person
     var selected = chatTabs.querySelector('[aria-selected="true"]');
     if (selected) selected.focus();
   });
@@ -794,8 +837,13 @@
   function showGuide(data) {
     guideRequest++; // a guide still loading is older than this one
     guide = data;
-    if (data.source_label === AUTO_SOURCE) rememberModel();
+    if (isAuto(data)) rememberModel();
     renderDetail();
+  }
+
+  // The model's analysis (by the source key, not by its label).
+  function isAuto(data) {
+    return Boolean(data && data.source && data.source.indexOf("model") !== -1);
   }
 
   // Milliseconds since the newest report or answer of the incident.
@@ -807,10 +855,10 @@
     return times.length ? Date.now() - Math.max.apply(null, times) : Infinity;
   }
 
-  // "анализира се…": the model is on, its answer for the newest text has not come yet, and it still has time.
+  // "analysing…": the model is on, its answer for the newest text has not come yet, and it still has time.
   function guidePending(d) {
     clearTimeout(guideTimer);
-    if (!guide || guide.source_label === AUTO_SOURCE || !modelSeen()) return false;
+    if (!guide || isAuto(guide) || !modelSeen()) return false;
     var left = MODEL_WAIT_MS - sinceLastChange(d);
     if (left <= 0) return false;
     guideTimer = setTimeout(renderDetail, left + 500); // hide the spinner once the time is up
@@ -828,16 +876,16 @@
     if (q.status === "answered") {
       state = guideAnswerTime(q);
     } else if (q.status === "asked") {
-      state = '<span class="pill pill-blue guide-sent">изпратен · ' + Vigora.clock(q.asked.asked_at) + "</span>";
+      state = '<span class="pill pill-blue guide-sent">' + esc(t("o.asked", { time: Vigora.clock(q.asked.asked_at) })) + "</span>";
     } else if (q.status === "known") {
-      state = '<span class="guide-known">от текста: ' + Vigora.escapeHtml(q.known_answer ? q.known_answer.label : "") + "</span>";
+      state = '<span class="guide-known">' + esc(t("o.fromText", { answer: q.known_answer ? q.known_answer.label : "" })) + "</span>";
     } else {
       var sending = askingKeys.has(q.key);
       var number = reportNumber(chatTab);
-      var target = number && chatData.reports.length > 1 ? "Попитай подател " + number : "Попитай подателя";
+      var target = number && chatData.reports.length > 1 ? t("o.askReporterN", { number: number }) : t("o.askReporter");
       state = '<button type="button" class="btn btn-small btn-quiet" data-action="ask" data-key="' +
-        Vigora.escapeHtml(q.key) + '" title="Въпросът отива в чата"' + (canAsk && !sending ? "" : " disabled") + ">" +
-        (sending ? "Изпращане…" : target) + "</button>";
+        esc(q.key) + '" title="' + esc(t("o.askTitle")) + '"' + (canAsk && !sending ? "" : " disabled") + ">" +
+        esc(sending ? t("o.sending") : target) + "</button>";
     }
     var note = q.status === "answered" && q.asked.answer_text
       ? '<p class="guide-answer-text">„' + Vigora.escapeHtml(q.asked.answer_text) + "“</p>"
@@ -850,17 +898,18 @@
   }
 
   function guideHtml(d, open) {
-    var title = '<section class="detail-section guide-section" aria-labelledby="guide-title"><h3 id="guide-title">Насоки</h3>';
+    var title = '<section class="detail-section guide-section" aria-labelledby="guide-title"><h3 id="guide-title">' +
+      esc(t("o.guide")) + "</h3>";
     var chatSlot = '<div data-slot="chat"></div>';
     if (!guide || guide.incident_id !== d.id) {
-      return title + '<p class="hint">Зареждане…</p>' + chatSlot + "</section>";
+      return title + '<p class="hint">' + esc(t("common.loading")) + "</p>" + chatSlot + "</section>";
     }
-    var auto = guide.source_label === AUTO_SOURCE;
+    var auto = isAuto(guide);
     var summary =
       '<p class="guide-summary">' + Vigora.escapeHtml(guide.summary) +
       ' <span class="guide-source' + (auto ? " auto" : "") + '">' + Vigora.escapeHtml(guide.source_label) + "</span>" +
       (guidePending(d)
-        ? ' <span class="guide-pending" role="status"><i class="guide-spinner" aria-hidden="true"></i>анализира се…</span>'
+        ? ' <span class="guide-pending" role="status"><i class="guide-spinner" aria-hidden="true"></i>' + esc(t("o.analysing")) + "</span>"
         : "") +
       "</p>";
     var flags = guide.flags.length
@@ -870,11 +919,11 @@
       : "";
     var steps =
       '<details class="guide-steps" data-guide="steps"' + (guideStepsOpen ? " open" : "") + ">" +
-      "<summary>Какво вижда подателят</summary><ol>" +
+      "<summary>" + esc(t("o.citizenSees")) + "</summary><ol>" +
       guide.steps.map(function (s) { return "<li>" + Vigora.escapeHtml(s) + "</li>"; }).join("") +
       "</ol></details>";
     var questions = guide.questions.length
-      ? '<h4 class="guide-subtitle">Попитайте</h4><ul class="guide-questions">' +
+      ? '<h4 class="guide-subtitle">' + esc(t("o.ask")) + '</h4><ul class="guide-questions">' +
         guide.questions.map(function (q) { return guideQuestionHtml(q, open && !busy); }).join("") + "</ul>"
       : "";
     return title + summary + flags + steps + questions + chatSlot + "</section>";
@@ -891,7 +940,7 @@
       var view = await Vigora.request("/api/incidents/" + id + "/guide/questions", { method: "POST", json: body });
       askingKeys.delete(key);
       if (id === detailId) showGuide(view);
-      Vigora.toast("Въпросът е изпратен в чата.");
+      Vigora.toast(t("o.askedToast"));
     } catch (e) {
       askingKeys.delete(key);
       Vigora.toast(e.message, { error: true });
@@ -948,7 +997,7 @@
         .catch(function () {
           photoUrls.delete(name); // try again on the next render
           var button = detailBody.querySelector('.photo[data-name="' + CSS.escape(name) + '"]');
-          if (button) button.innerHTML = '<span class="photo-error">Няма снимка</span>';
+          if (button) button.innerHTML = '<span class="photo-error">' + esc(t("o.noPhoto")) + "</span>";
         });
     });
   }
@@ -992,14 +1041,14 @@
       var teamId = Number(button.dataset.team);
       var team = (detail.team_candidates || []).filter(function (t) { return t.id === teamId; })[0];
       runAction("/assign", { team_id: teamId }, function () {
-        return "Изпратен екип: " + (team ? team.name : "");
+        return t("o.sentTeam", { team: team ? team.name : "" });
       });
     } else if (action === "replay") {
       VigoraReplay.open(detailId);
     } else if (action === "ask") {
       askQuestion(button.dataset.key);
     } else if (action === "resolve") {
-      runAction("/resolve", null, function () { return "Сигналът е приключен."; });
+      runAction("/resolve", null, function () { return t("o.resolved"); });
     } else if (action === "false") {
       falseDialog.showModal();
     } else if (action === "photo") {
@@ -1014,8 +1063,7 @@
       info.innerHTML = check || analysis || origin
         ? photoBadgeHtml(check) + photoModelHtml(analysis) + photoOriginHtml(origin) +
           photoReasonsHtml(check) + photoOriginReasonsHtml(origin) +
-          '<p class="photo-view-note">Проверката показва сигнали, не присъда.' +
-          (origin ? " Произход: подсказка, не присъда." : "") + "</p>"
+          '<p class="photo-view-note">' + esc(t("o.photoViewNote") + (origin ? t("o.photoViewOrigin") : "")) + "</p>"
         : "";
       info.hidden = !(check || analysis || origin);
       photoView.showModal();
@@ -1023,7 +1071,7 @@
   });
 
   document.getElementById("false-confirm").addEventListener("click", function () {
-    runAction("/false", null, function () { return "Сигналът е отбелязан като фалшив."; });
+    runAction("/false", null, function () { return t("o.markedFalse"); });
   });
 
   // A click anywhere on the full-screen photo closes it.
@@ -1060,7 +1108,7 @@
     renderQueue();
     if (incident.id === detailId) loadDetail();
     if (isNew && incident.level === "critical") {
-      Vigora.toast("Нов критичен сигнал: " + incident.type_label, { error: true, ms: 6000 });
+      Vigora.toast(t("o.newCritical", { type: typeLabel(incident) }), { error: true, ms: 6000 });
     }
   }
 
@@ -1079,12 +1127,15 @@
   function teamTooltip(team) {
     var free = team.status === "available";
     return (
-      "<b>" + Vigora.escapeHtml(team.name) + "</b><br>" +
-      '<span class="tip-status ' + (free ? "free" : "busy") + '">' + (free ? "свободен" : "зает") + "</span>"
+      "<b>" + esc(team.name) + "</b><br>" +
+      '<span class="tip-status ' + (free ? "free" : "busy") + '">' + esc(t(free ? "o.teamFree" : "o.teamBusy")) + "</span>"
     );
   }
 
+  var teamsShown = {}; // team id -> team, for the tooltips in a new language
+
   function showTeam(team) {
+    teamsShown[team.id] = team;
     var marker = teamMarkers[team.id];
     if (!marker) {
       marker = L.marker([team.lat, team.lng], { icon: Vigora.teamIcon(team), keyboard: false });
@@ -1109,13 +1160,14 @@
   // ---------- Map ----------
 
   function renderLegend(meta) {
-    var items = meta.types.map(function (t) {
+    var items = meta.types.map(function (type) {
       return (
-        '<span class="legend-item"><i class="legend-dot" style="--dot:' + Vigora.escapeHtml(t.color) + '"></i>' +
-        Vigora.escapeHtml(t.label) + "</span>"
+        '<span class="legend-item"><i class="legend-dot" style="--dot:' + esc(type.color) + '"></i>' +
+        esc(Vigora.label("type", type.key, type.label)) + "</span>"
       );
     });
-    items.push('<span class="legend-item"><i class="legend-team">М</i>Екип</span>');
+    items.push('<span class="legend-item"><i class="legend-team">' + esc(t("teamLetter.medical")) + "</i>" +
+      esc(t("o.legendTeam")) + "</span>");
     document.getElementById("legend").innerHTML = items.join("");
   }
 
@@ -1139,7 +1191,7 @@
   document.getElementById("reset-confirm").addEventListener("click", async function () {
     try {
       await Vigora.request("/api/demo/reset", { method: "POST" });
-      Vigora.toast("Демото е нулирано.");
+      Vigora.toast(t("o.resetDone"));
       clearIncidents();
       loadStats();
       loadTeams();
@@ -1164,7 +1216,7 @@
       if (data && data.incident_id === detailId) addChatMessage(data);
     } else if (event === "guide_danger") {
       var labels = (data.flags || []).map(function (f) { return f.label; }).join(", ");
-      Vigora.toast("Опасност по думите на подателя (случай " + data.incident_id + "): " + labels, { error: true, ms: 8000 });
+      Vigora.toast(t("o.dangerToast", { id: String(data.incident_id), flags: labels }), { error: true, ms: 8000 });
     } else if (event === "demo.reset") {
       clearIncidents();
       loadStats();
@@ -1186,8 +1238,7 @@
     VigoraProfile.refresh();
     loginScreen.classList.add("hidden");
     panel.classList.remove("hidden");
-    setConnection(false);
-    connLabel.textContent = "Свързване…";
+    setConnection(null);
 
     ensureMap();
     Vigora.loadMeta()
@@ -1217,10 +1268,37 @@
     socket = null;
     if (teamLayer) teamLayer.clearLayers();
     teamMarkers = {};
+    teamsShown = {};
     clearIncidents();
     document.querySelectorAll(".stat dd").forEach(function (el) { el.textContent = "—"; });
     document.getElementById("stat-critical-box").classList.remove("alert");
   }
+
+  // ---------- Language ----------
+
+  // A new language: everything drawn by this file is drawn again from what is already loaded,
+  // keeping the selection, the map position, the open details and what is being typed.
+  document.addEventListener("languagechange", function () {
+    VigoraI18n.apply(chatNode);
+    if (!Vigora.session) return;
+    setConnection(online);
+    if (lastStats) setStat("stat-confirm-time", formatWait(lastStats.avg_seconds_to_confirmation));
+    renderQueue();
+    if (Vigora.meta) renderLegend(Vigora.meta);
+    Object.keys(teamsShown).forEach(function (id) { showTeam(teamsShown[id]); });
+    if (chatData) {
+      renderChatTabs();
+      renderChatList();
+    }
+    renderDetail();
+  });
+
+  // The guide and the chat are written by the server: loaded again once it knows the language.
+  document.addEventListener("languagesaved", function () {
+    if (detailId === null) return;
+    chatData = null; // drawn again from scratch, not only the new messages
+    loadDetail();
+  });
 
   // A login from earlier in this tab is reused; an account of another role is dropped.
   var session = Vigora.session;

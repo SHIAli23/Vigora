@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "language": "en",
+  "about": "English texts for situations_bg.json, by key. Steps are listed in the same order as the Bulgarian ones, so each English step is the translation of the checked step at the same place. A missing text falls back to Bulgarian.",
+  "always_steps": ["Follow the instructions of 112."],
+  "answers": {
+    "yes": "yes",
+    "no": "no",
+    "unknown": "don't know"
+  },
+  "questions": {
+    "breathing": "Is the person breathing?",
+    "conscious": "Is the person conscious?",
+    "breathing_hard": "Is it hard for them to breathe?",
+    "bleeding_heavy": "Are they bleeding heavily?",
+    "head_injury": "Did they hit their head?",
+    "can_move": "Can they move their arms and legs?",
+    "seizure_still": "Is the seizure still going on?",
+    "burn_large": "Is the burn bigger than the palm of a hand?",
+    "substance_known": "Do you know what the person swallowed or breathed in?",
+    "people_inside": "Are there people inside?",
+    "people_inside_car": "Are there people in the car?",
+    "fire_spreading": "Is the fire or smoke spreading?",
+    "people_feel_sick": "Does anyone feel unwell?",
+    "injured": "Is anyone injured?",
+    "trapped": "Is anyone trapped or stuck?",
+    "fuel_leak": "Is fuel leaking or smoke coming from the car?",
+    "attacker_present": "Is the attacker still nearby?",
+    "weapon": "Did you see a weapon?",
+    "safe_now": "Are you in a safe place?",
+    "object_touched": "Has anyone touched the object?",
+    "people_near": "Are there people near the object?"
+  },
+  "flags": {
+    "not_breathing": "Possibly not breathing",
+    "unconscious": "Possibly unconscious",
+    "breathing_hard": "Hard to breathe",
+    "heavy_bleeding": "Heavy bleeding",
+    "head_injury": "Hit to the head",
+    "cannot_move": "Cannot move arms or legs",
+    "still_seizing": "Seizure still going on",
+    "large_burn": "Large burn",
+    "people_inside": "Possibly people inside",
+    "people_in_car": "People in the burning car",
+    "fire_spreading": "Fire is spreading",
+    "people_sick": "People feel unwell",
+    "injured": "People injured",
+    "trapped": "People trapped",
+    "fuel_leak": "Fuel or smoke from the car",
+    "attacker_present": "Attacker is nearby",
+    "weapon": "Possibly a weapon",
+    "not_safe": "The reporter is not in a safe place",
+    "object_touched": "The object was touched",
+    "people_near_object": "People near the object"
+  },
+  "situations": {
+    "not_breathing": {
+      "title": "Person not breathing",
+      "steps": [
+        "Don't leave the person alone.",
+        "Stay on the phone: the 112 operator will tell you step by step what to do.",
+        "If there is a defibrillator (AED) nearby, ask someone to bring it.",
+        "Open the door or send someone to meet the ambulance."
+      ]
+    },
+    "unconscious": {
+      "title": "Person unconscious",
+      "steps": [
+        "Stay with the person and don't move them unless there is danger.",
+        "Check if they are breathing and tell 112.",
+        "If they are breathing, turn them on their side if you can do it safely.",
+        "Don't give them food, water or medicine."
+      ]
+    },
+    "heavy_bleeding": {
+      "title": "Heavy bleeding",
+      "steps": [
+        "Press hard on the wound with a clean cloth or piece of clothing.",
+        "Don't remove the cloth; if blood comes through, put another one on top and keep pressing.",
+        "Let the person lie down and keep still.",
+        "If you have gloves, put them on."
+      ]
+    },
+    "chest_pain": {
+      "title": "Chest pain",
+      "steps": [
+        "Let the person sit comfortably and rest, without walking.",
+        "Loosen tight clothing.",
+        "Don't give them food or drinks.",
+        "Don't leave them alone."
+      ]
+    },
+    "seizure": {
+      "title": "Seizure",
+      "steps": [
+        "Move hard and sharp objects away from the person.",
+        "Don't hold them and don't put anything in their mouth.",
+        "Put something soft under their head.",
+        "When the seizure stops, gently turn them on their side."
+      ]
+    },
+    "fall_injury": {
+      "title": "Fall or injury",
+      "steps": [
+        "Don't move the person if their back or neck hurts or they hit their head.",
+        "Cover them with clothing or a blanket to keep them warm.",
+        "Don't give them food or drinks.",
+        "Tell 112 if their condition changes."
+      ]
+    },
+    "burn": {
+      "title": "Burn",
+      "steps": [
+        "Cool the burn under cool running water for about 20 minutes.",
+        "Take off rings, watches and clothing around the burn if they are not stuck.",
+        "Don't put butter, toothpaste or ice on it.",
+        "Cover the burn loosely with a clean cloth or cling film."
+      ]
+    },
+    "poisoning": {
+      "title": "Poisoning",
+      "steps": [
+        "Don't make the person vomit.",
+        "Keep the package or what is left, to show it to the team.",
+        "If there is gas or fumes, go out into fresh air.",
+        "Don't give anything to drink unless 112 tells you to."
+      ]
+    },
+    "gas_smell": {
+      "title": "Smell of gas",
+      "steps": [
+        "Don't light a flame and don't switch lights or devices on or off.",
+        "Open the windows if it is safe.",
+        "Go outside and don't ring doorbells.",
+        "Call again from a safe place outside if you need to."
+      ]
+    },
+    "building_fire": {
+      "title": "Fire in a building",
+      "steps": [
+        "Get out of the building, don't use the lift.",
+        "Close the doors behind you.",
+        "If there is smoke, stay low near the floor.",
+        "Don't go back inside for belongings or pets."
+      ]
+    },
+    "building_smoke": {
+      "title": "Smoke in a building",
+      "steps": [
+        "Leave the smoky area, don't use the lift.",
+        "If the corridor is full of smoke, stay in the room, close the door and block the gaps with wet towels.",
+        "Show yourself at the window and tell 112 exactly where you are.",
+        "Stay low near the floor, where there is less smoke."
+      ]
+    },
+    "car_fire": {
+      "title": "Car on fire",
+      "steps": [
+        "Move at least 30 metres away from the car.",
+        "Don't open the bonnet and don't try to put out a big fire.",
+        "Don't go back for belongings.",
+        "Warn other cars and people around if it is safe."
+      ]
+    },
+    "road_accident": {
+      "title": "Road accident",
+      "steps": [
+        "Stop in a safe place and turn on the hazard lights.",
+        "Watch out for moving cars.",
+        "Don't move injured people unless there is a fire or other danger.",
+        "Don't go near if fuel is leaking or there is smoke."
+      ]
+    },
+    "people_trapped": {
+      "title": "People trapped or stuck",
+      "steps": [
+        "Don't try to get them out yourself if it is dangerous for you.",
+        "Talk to them and keep them calm.",
+        "Tell 112 how many people there are and exactly where."
+      ]
+    },
+    "violence_now": {
+      "title": "Violence happening now",
+      "steps": [
+        "Don't get involved and don't go near the attacker.",
+        "Go to a safe place.",
+        "Remember what they look like and which way they went.",
+        "If it is safe, stay on the phone with 112."
+      ]
+    },
+    "attacker_nearby": {
+      "title": "Attacker nearby",
+      "steps": [
+        "Don't go near the attacker.",
+        "Hide or move away; if you are inside, lock the door.",
+        "Turn off the sound on your phone.",
+        "Tell 112 where the attacker is and whether they have a weapon."
+      ]
+    },
+    "suspicious_object": {
+      "title": "Suspicious object",
+      "steps": [
+        "Don't touch or move the object.",
+        "Move away and keep others away from it.",
+        "Don't use your phone right next to the object.",
+        "Remember what it looks like and how long it has been there."
+      ]
+    },
+    "medical_general": {
+      "title": "Medical emergency",
+      "steps": [
+        "Stay with the person if it is safe.",
+        "Don't give them food, drinks or medicine.",
+        "Tell 112 whether they are conscious and breathing."
+      ]
+    },
+    "fire_general": {
+      "title": "Fire",
+      "steps": [
+        "Move away from the fire and smoke.",
+        "Don't try to put out a big fire yourself.",
+        "Warn the people around."
+      ]
+    },
+    "violence_general": {
+      "title": "Robbery or violence",
+      "steps": [
+        "Go to a safe place.",
+        "Don't get involved and don't go near.",
+        "Remember what you saw and which way they went."
+      ]
+    },
+    "accident_general": {
+      "title": "Accident",
+      "steps": [
+        "Watch out for moving cars.",
+        "Don't move injured people unless there is danger.",
+        "Tell 112 how many cars and how many injured people there are."
+      ]
+    },
+    "suspicious_general": {
+      "title": "Suspicious situation",
+      "steps": [
+        "Don't go near and don't touch anything.",
+        "Move away to a safe place.",
+        "Remember what you saw and when."
+      ]
+    },
+    "other_general": {
+      "title": "Other emergency",
+      "steps": [
+        "Move away from the danger.",
+        "Warn the people around if it is safe.",
+        "Tell 112 exactly what you see."
+      ]
+    }
+  }
+}

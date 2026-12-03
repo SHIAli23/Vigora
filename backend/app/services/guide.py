@@ -3,6 +3,12 @@
 Everything shown comes from a fixed list we write ourselves (app/guide/situations_bg.json); this
 module only chooses from it. The list is loaded and checked once, at startup.
 
+English: app/guide/situations_en.json holds the same texts in English, by key. Its steps are in
+the same order as the Bulgarian ones, so an English step is always the translation of a checked
+step; it is checked against the Bulgarian list at startup too. A missing English text falls back
+to Bulgarian. The analysis itself works on keys and Bulgarian texts; the language is applied
+only in the views (result_view, answer_options, the *_text helpers).
+
 How a report is analysed (analyse_rules, no database):
   1. the text is lower-cased and every keyword (a word stem) is looked for at the start of a word;
   2. the situations of the report's incident type whose keywords appear are chosen; when none
@@ -25,19 +31,21 @@ import re
 from dataclasses import dataclass, field, replace
 from functools import cache
 from pathlib import Path
-from typing import Protocol
+from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from app.rules import INCIDENT_TYPES
 
 GUIDE_FILE = Path(__file__).resolve().parents[1] / "guide" / "situations_bg.json"
+GUIDE_EN_FILE = GUIDE_FILE.with_name("situations_en.json")
 
 SOURCE_RULES = "rules"
 SOURCE_MODEL = "model"
 SOURCES = (SOURCE_RULES, SOURCE_MODEL)
 # What the operator sees as the source of the analysis.
 SOURCE_LABELS = {SOURCE_RULES: "по ключови думи", SOURCE_MODEL: "автоматичен анализ"}
+SOURCE_LABELS_EN = {SOURCE_RULES: "by keywords", SOURCE_MODEL: "automatic analysis"}
 
 
 class GuideDataError(ValueError):
@@ -147,6 +155,137 @@ def load_guide(path: Path = GUIDE_FILE) -> GuideData:
 def guide() -> GuideData:
     """The list, loaded once (app.main loads it at startup, so a broken file stops the server)."""
     return load_guide()
+
+
+# ------------------------------------------------------------- English
+
+
+class SituationText(_Strict):
+    title: str | None = Field(default=None, min_length=3)
+    steps: list[str] | None = None
+
+
+class GuideTranslation(_Strict):
+    """The English texts of the list, by key. Everything is optional: a missing text is Bulgarian."""
+
+    version: int
+    language: Literal["en"]
+    about: str = ""
+    always_steps: list[str] | None = None
+    answers: dict[str, str] = {}
+    questions: dict[str, str] = {}
+    flags: dict[str, str] = {}
+    situations: dict[str, SituationText] = {}
+
+
+def translation_errors(text: GuideTranslation, data: GuideData) -> list[str]:
+    """What in the English file does not fit the Bulgarian list."""
+    errors = []
+    situations = {s.key: s for s in data.situations}
+    for group, known, given in (
+        ("answer", data.answers, text.answers),
+        ("question", data.questions, text.questions),
+        ("flag", data.flags, text.flags),
+        ("situation", situations, text.situations),
+    ):
+        errors += [f"unknown {group} '{k}'" for k in given if k not in known]
+    texts = list(text.answers.values()) + list(text.questions.values()) + list(text.flags.values())
+    for key, item in text.situations.items():
+        if item.steps is not None and key in situations:
+            if len(item.steps) != len(situations[key].steps):
+                errors.append(
+                    f"situation '{key}': {len(item.steps)} steps, the Bulgarian list has {len(situations[key].steps)}"
+                )
+            texts += item.steps
+    if text.always_steps is not None:
+        if len(text.always_steps) != len(data.always_steps):
+            errors.append(f"always_steps: {len(text.always_steps)} steps, the Bulgarian list has {len(data.always_steps)}")
+        texts += text.always_steps
+    if any(not t.strip() for t in texts):
+        errors.append("empty text")
+    return errors
+
+
+def load_translation(path: Path = GUIDE_EN_FILE, data: GuideData | None = None) -> GuideTranslation:
+    """Read the English file and check it against the Bulgarian list. A missing file is no English."""
+    if not path.exists():
+        return GuideTranslation(version=1, language="en")
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise GuideDataError(f"{path.name}: not valid JSON (line {error.lineno}: {error.msg})") from error
+    try:
+        text = GuideTranslation.model_validate(raw)
+    except ValidationError as error:
+        problems = [f"{'.'.join(str(p) for p in e['loc']) or 'top level'}: {e['msg']}" for e in error.errors()]
+        raise GuideDataError(f"{path.name}: " + "; ".join(problems)) from error
+    errors = translation_errors(text, data or guide())
+    if errors:
+        raise GuideDataError(f"{path.name}: " + "; ".join(errors))
+    return text
+
+
+@cache
+def translation() -> GuideTranslation:
+    """The English texts, loaded once (at startup, next to the list)."""
+    return load_translation()
+
+
+@cache
+def _english_steps() -> dict[str, str]:
+    """Bulgarian step -> its English translation, from the steps at the same place."""
+    data, text = guide(), translation()
+    pairs = []
+    if text.always_steps is not None:
+        pairs += zip(data.always_steps, text.always_steps)
+    for s in data.situations:
+        item = text.situations.get(s.key)
+        if item is not None and item.steps is not None:
+            pairs += zip(s.steps, item.steps)
+    result: dict[str, str] = {}
+    for bg, en in pairs:
+        result.setdefault(bg, en)
+    return result
+
+
+def step_text(step: str, language: str = "bg") -> str:
+    return _english_steps().get(step, step) if language == "en" else step
+
+
+def question_text(key: str, language: str = "bg") -> str:
+    data = guide()
+    bg = data.questions[key].text if key in data.questions else key
+    return translation().questions.get(key, bg) if language == "en" else bg
+
+
+def answer_label(option: str, language: str = "bg") -> str:
+    bg = guide().answers.get(option, option)
+    return translation().answers.get(option, bg) if language == "en" else bg
+
+
+def flag_label(key: str, language: str = "bg") -> str:
+    data = guide()
+    bg = data.flags[key].label if key in data.flags else key
+    return translation().flags.get(key, bg) if language == "en" else bg
+
+
+def situation_title(key: str, language: str = "bg") -> str:
+    situation = _situation(key)
+    bg = situation.title if situation else key
+    if language != "en":
+        return bg
+    item = translation().situations.get(key)
+    return item.title if item is not None and item.title else bg
+
+
+def summary_text(result: GuideResult, language: str = "bg") -> str:
+    """The summary; in English it is built again from the titles and flags (the model writes Bulgarian)."""
+    if language != "en":
+        return result.summary
+    summary = ", ".join(situation_title(k, "en") for k in result.situations)
+    if result.flags:
+        summary += ". Important: " + ", ".join(flag_label(k, "en") for k in result.flags)
+    return summary
 
 
 # ------------------------------------------------------------- matching
@@ -303,21 +442,21 @@ def _situation(key: str) -> Situation | None:
 # ------------------------------------------------------------- views
 
 
-def answer_options(question_key: str) -> list[dict[str, str]]:
+def answer_options(question_key: str, language: str = "bg") -> list[dict[str, str]]:
     data = guide()
-    return [{"key": o, "label": data.answers[o]} for o in data.questions[question_key].options]
+    return [{"key": o, "label": answer_label(o, language)} for o in data.questions[question_key].options]
 
 
-def result_view(result: GuideResult) -> dict:
-    """The analysis as JSON for the API (labels from the list)."""
-    data = guide()
+def result_view(result: GuideResult, language: str = "bg") -> dict:
+    """The analysis as JSON for the API (labels from the list, in the reader's language)."""
+    labels = SOURCE_LABELS_EN if language == "en" else SOURCE_LABELS
     return {
         "source": result.source,
-        "source_label": SOURCE_LABELS[SOURCE_MODEL if SOURCE_MODEL in result.source else SOURCE_RULES],
-        "situations": [{"key": k, "title": s.title} for k in result.situations if (s := _situation(k))],
-        "flags": [{"key": k, "label": data.flags[k].label} for k in result.flags],
-        "steps": list(result.steps),
-        "facts": {k: {"answer": v, "label": data.answers.get(v, v)} for k, v in result.facts.items()},
+        "source_label": labels[SOURCE_MODEL if SOURCE_MODEL in result.source else SOURCE_RULES],
+        "situations": [{"key": k, "title": situation_title(k, language)} for k in result.situations if _situation(k)],
+        "flags": [{"key": k, "label": flag_label(k, language)} for k in result.flags],
+        "steps": [step_text(step, language) for step in result.steps],
+        "facts": {k: {"answer": v, "label": answer_label(v, language)} for k, v in result.facts.items()},
         "open_questions": list(result.open_questions),
-        "summary": result.summary,
+        "summary": summary_text(result, language),
     }

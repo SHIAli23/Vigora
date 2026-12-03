@@ -1,10 +1,11 @@
-// Login and registration for citizens.
+// Login and registration for citizens (and the demo operator).
 
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import * as api from "./api";
+import { t } from "./i18n";
 import { colors, createStyles, fonts, fs } from "./theme";
 import { Button, Eyebrow, GiantWordmark, Radar, Rise, Wordmark, text } from "./ui";
 
@@ -48,11 +49,11 @@ export default function LoginScreen({ onLogin }) {
     if (busy) return;
     setError("");
     if (!user.trim() || !pass) {
-      setError("Въведете потребителско име и парола.");
+      setError(t("login.missing"));
       return;
     }
     if (registering && fullName.trim().length < 2) {
-      setError("Въведете име и фамилия.");
+      setError(t("login.register.needName"));
       return;
     }
     setBusy(true);
@@ -63,7 +64,10 @@ export default function LoginScreen({ onLogin }) {
         : await api.login(user.trim(), pass);
       onLogin(result);
     } catch (e) {
-      setError(e.message);
+      // Wrong login and a taken name by their status, in the app's language.
+      if (e.status === 401 && !registering) setError(t("login.wrong"));
+      else if (e.status === 409 && registering) setError(t("login.register.taken"));
+      else setError(e.message);
     } finally {
       setBusy(false);
     }
@@ -83,18 +87,18 @@ export default function LoginScreen({ onLogin }) {
           </View>
           <Wordmark size={26} />
           <Rise index={0} style={styles.head}>
-            <Eyebrow>Граждани</Eyebrow>
+            <Eyebrow>{t("login.citizen.app")}</Eyebrow>
             <Text style={[text.title, styles.title]} accessibilityRole="header">
-              {registering ? "Регистрация" : "Вход за граждани"}
+              {registering ? t("login.register.title") : t("login.citizen.title")}
             </Text>
           </Rise>
 
           <Rise index={1}>
           {registering && (
-            <Field label="Име и фамилия" value={fullName} onChangeText={setFullName} autoComplete="name" maxLength={100} />
+            <Field label={t("login.fullName")} value={fullName} onChangeText={setFullName} autoComplete="name" maxLength={100} />
           )}
           <Field
-            label="Потребителско име"
+            label={t("login.username")}
             value={username}
             onChangeText={setUsername}
             autoCapitalize="none"
@@ -102,7 +106,7 @@ export default function LoginScreen({ onLogin }) {
             autoComplete="username"
           />
           <Field
-            label="Парола"
+            label={t("login.password")}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
@@ -113,10 +117,10 @@ export default function LoginScreen({ onLogin }) {
 
           {!!error && <Text style={[text.error, { marginBottom: 12 }]}>{error}</Text>}
 
-          <Button title={registering ? "Регистрация" : "Вход"} onPress={() => submit()} busy={busy} style={{ marginTop: 4 }} />
+          <Button title={registering ? t("login.register.submit") : t("login.submit")} onPress={() => submit()} busy={busy} style={{ marginTop: 4 }} />
           <Button
             variant="ghost"
-            title={registering ? "Вече имате акаунт? Вход" : "Нямате акаунт? Регистрация"}
+            title={registering ? t("m.login.toLogin") : t("login.toRegister")}
             onPress={() => {
               setRegistering(!registering);
               setError("");
@@ -128,7 +132,7 @@ export default function LoginScreen({ onLogin }) {
 
           {!registering && (
             <Rise index={2} style={styles.demo}>
-              <Text style={text.hint}>Демо акаунти. На различни телефони влезте като различни хора.</Text>
+              <Text style={text.hint}>{t("m.login.demo")}</Text>
               <View style={styles.demoList}>
                 {DEMO.map(([user, name]) => (
                   <Pressable
@@ -144,7 +148,7 @@ export default function LoginScreen({ onLogin }) {
                   </Pressable>
                 ))}
               </View>
-              <Text style={[text.hint, { marginTop: 16 }]}>Оператор</Text>
+              <Text style={[text.hint, { marginTop: 16 }]}>{t("m.login.operator")}</Text>
               <View style={styles.demoList}>
                 <Pressable
                   style={({ pressed }) => [styles.chip, pressed && { borderColor: colors.orange, backgroundColor: colors.orangeSoft }]}
@@ -154,7 +158,7 @@ export default function LoginScreen({ onLogin }) {
                     submit("operator", "operator123");
                   }}
                 >
-                  <Text style={styles.chipText}>Оператор 112</Text>
+                  <Text style={styles.chipText}>{t("role.operator")}</Text>
                 </Pressable>
               </View>
             </Rise>
@@ -178,7 +182,7 @@ export default function LoginScreen({ onLogin }) {
           ) : (
             <Pressable onPress={() => setEditingServer(true)} hitSlop={8}>
               <Text style={text.hint}>
-                Сървър: <Text style={{ color: colors.inkSoft }}>{server}</Text>  ·  <Text style={{ color: colors.orangeBright }}>промени</Text>
+                {t("m.login.server")} <Text style={{ color: colors.inkSoft }}>{server}</Text>  ·  <Text style={{ color: colors.orangeBright }}>{t("m.login.change")}</Text>
               </Text>
             </Pressable>
           )}

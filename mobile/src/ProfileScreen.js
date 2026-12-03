@@ -7,11 +7,11 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, T
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import * as api from "./api";
-import { timeAgo } from "./format";
+import { statusName, timeAgo, typeName } from "./format";
+import { formatDate as formatDay, label, lang, languageSaved, setLanguage, t } from "./i18n";
 import { colors, createStyles, fonts, getPrefs, onAppearance, setAppearance } from "./theme";
 import { Button, Eyebrow, ICONS, LineIcon, Toast, deviceReducesMotion, text, useReducedMotion } from "./ui";
 
-const ROLE_LABELS = { citizen: "Гражданин", operator: "Оператор 112", team: "Екип" };
 const PASSWORD_MIN = 8;
 const DEFAULT_SETTINGS = { witness_questions: true, language: "bg" };
 
@@ -22,14 +22,14 @@ export function initialsOf(user) {
   return (letters || (user?.username || "?").charAt(0)).toUpperCase();
 }
 
-// The "Профил" button in a header: the user's initials in a circle.
+// The profile button in a header: the user's initials in a circle.
 export function ProfileButton({ user, onPress }) {
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [styles.avatarBtn, pressed && { borderColor: colors.orange }]}
       accessibilityRole="button"
-      accessibilityLabel="Профил"
+      accessibilityLabel={t("profile.title")}
       hitSlop={4}
     >
       <Text style={styles.avatarBtnText}>{initialsOf(user)}</Text>
@@ -38,15 +38,12 @@ export function ProfileButton({ user, onPress }) {
 }
 
 function formatDate(value) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (isNaN(date)) return "—";
-  return date.toLocaleDateString("bg-BG", { day: "numeric", month: "long", year: "numeric" });
+  return (value && formatDay(value)) || "—";
 }
 
 function roleLabel(profile) {
-  if (profile.role === "team" && profile.team_name) return "Екип: " + profile.team_name;
-  return ROLE_LABELS[profile.role] || profile.role;
+  if (profile.role === "team" && profile.team_name) return t("role.teamNamed", { name: profile.team_name });
+  return label("role", profile.role, profile.role);
 }
 
 // An eyebrow with an orange step number.
@@ -204,9 +201,26 @@ export default function ProfileScreen({ visible, onClose, onLogout, onSettings }
       const saved = await api.request("/api/me/settings", { method: "PATCH", json: change });
       setSettings(saved);
       if (onSettings) onSettings(saved);
-      showToast("Запазено.");
+      showToast(t("profile.saved"));
     } catch (e) {
       setSettings(before);
+      showToast(e.message, "error");
+    }
+  }
+
+  // The language: switched at once on the phone, then saved in the profile, so the server
+  // writes in it too. If saving fails, the phone keeps it and the next start tries again.
+  async function chooseLanguage(language) {
+    if (language === lang()) return;
+    await setLanguage(language);
+    setSettings((old) => ({ ...old, language }));
+    try {
+      const saved = await api.saveLanguage(language);
+      setSettings(saved);
+      if (onSettings) onSettings(saved);
+      languageSaved();
+      showToast(t("profile.saved"));
+    } catch (e) {
       showToast(e.message, "error");
     }
   }
@@ -219,10 +233,10 @@ export default function ProfileScreen({ visible, onClose, onLogout, onSettings }
 
   async function changePassword() {
     const errors = {};
-    if (!pw.current) errors.current = "Въведете текущата си парола.";
-    if (pw.next.length < PASSWORD_MIN) errors.next = "Новата парола трябва да е поне " + PASSWORD_MIN + " знака.";
-    else if (pw.current && pw.next === pw.current) errors.next = "Новата парола трябва да е различна от текущата.";
-    if (!errors.next && pw.repeat !== pw.next) errors.repeat = "Паролите не съвпадат.";
+    if (!pw.current) errors.current = t("profile.pw.needCurrent");
+    if (pw.next.length < PASSWORD_MIN) errors.next = t("profile.pw.short", { min: PASSWORD_MIN });
+    else if (pw.current && pw.next === pw.current) errors.next = t("profile.pw.same");
+    if (!errors.next && pw.repeat !== pw.next) errors.repeat = t("profile.pw.mismatch");
     setPwErrors(errors);
     const first = ["current", "next", "repeat"].find((name) => errors[name]);
     if (first) {
@@ -238,12 +252,10 @@ export default function ProfileScreen({ visible, onClose, onLogout, onSettings }
       setPw({ current: "", next: "", repeat: "" });
       setPwDone(true);
     } catch (e) {
-      if (e.status === 400 && /текущата парола/i.test(e.message)) {
-        setPwErrors({ current: e.message + "." });
+      // Length and sameness are checked above, so a 400 here means the current password is wrong.
+      if (e.status === 400) {
+        setPwErrors({ current: t("profile.pw.wrongCurrent") });
         refs.current.current?.focus();
-      } else if (e.status === 400) {
-        setPwErrors({ next: e.message + "." });
-        refs.next.current?.focus();
       } else {
         setPwErrors({ form: e.message });
       }
@@ -262,8 +274,8 @@ export default function ProfileScreen({ visible, onClose, onLogout, onSettings }
     <Modal visible={visible} animationType={reduce ? "none" : "slide"} onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.screen}>
         <View style={[styles.bar, { paddingTop: insets.top + 10 }]}>
-          <Eyebrow style={{ marginBottom: 0 }}>Профил</Eyebrow>
-          <Pressable onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel="Затвори профила">
+          <Eyebrow style={{ marginBottom: 0 }}>{t("profile.title")}</Eyebrow>
+          <Pressable onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel={t("profile.close")}>
             <LineIcon {...ICONS.close} size={20} strokeWidth={2.2} color={colors.inkSoft} />
           </Pressable>
         </View>
@@ -281,19 +293,21 @@ export default function ProfileScreen({ visible, onClose, onLogout, onSettings }
               <Text style={[text.title, styles.name]} accessibilityRole="header">
                 {profile?.full_name || user?.full_name || user?.username}
               </Text>
-              <Text style={text.hint}>{profile?.team_kind_label || "@" + (profile?.username || user?.username || "")}</Text>
+              <Text style={text.hint}>
+                {profile?.team_kind ? label("teamKind", profile.team_kind, profile.team_kind_label) : "@" + (profile?.username || user?.username || "")}
+              </Text>
             </View>
           </View>
           {!!error && <Text style={[text.error, { marginTop: 8 }]}>{error}</Text>}
 
           {/* 01 Account */}
           <View style={styles.section}>
-            <Step number="01">Акаунт</Step>
+            <Step number="01">{t("profile.account")}</Step>
             {[
-              ["Име", profile?.full_name || "—"],
-              ["Потребителско име", profile?.username || "—"],
-              ["Роля", profile ? roleLabel(profile) : "—"],
-              ["Член от", formatDate(profile?.created_at)],
+              [t("profile.name"), profile?.full_name || "—"],
+              [t("profile.username"), profile?.username || "—"],
+              [t("profile.role"), profile ? roleLabel(profile) : "—"],
+              [t("profile.since"), formatDate(profile?.created_at)],
             ].map(([label, value]) => (
               <View key={label} style={styles.fact} accessible accessibilityLabel={label + ": " + value}>
                 <Text style={styles.factLabel}>{label.toUpperCase()}</Text>
@@ -305,12 +319,12 @@ export default function ProfileScreen({ visible, onClose, onLogout, onSettings }
           {/* 02 Activity */}
           {citizen && (
             <View style={styles.section}>
-              <Step number="02">Активност</Step>
+              <Step number="02">{t("profile.activity")}</Step>
               <View style={styles.stats}>
                 {[
-                  [activity?.reports_sent ?? 0, "изпратени сигнала"],
-                  [activity?.reports_confirmed ?? 0, "потвърдени от други"],
-                  [activity?.witness_answers ?? 0, "отговора като свидетел"],
+                  [activity?.reports_sent ?? 0, t("profile.sent")],
+                  [activity?.reports_confirmed ?? 0, t("profile.confirmed")],
+                  [activity?.witness_answers ?? 0, t("profile.answers")],
                 ].map(([value, label]) => (
                   <View key={label} style={styles.stat} accessible accessibilityLabel={value + " " + label}>
                     <Text style={[text.number, styles.statValue]}>{value}</Text>
@@ -321,12 +335,12 @@ export default function ProfileScreen({ visible, onClose, onLogout, onSettings }
               <Text style={styles.last}>
                 {last ? (
                   <>
-                    <Text style={styles.factLabel}>ПОСЛЕДЕН СИГНАЛ{"\n"}</Text>
-                    <Text style={{ color: colors.ink, fontFamily: fonts.semibold }}>{last.type_label}</Text>
-                    {" · " + last.status_label + " · " + timeAgo(last.created_at)}
+                    <Text style={styles.factLabel}>{t("profile.lastReport").toUpperCase()}{"\n"}</Text>
+                    <Text style={{ color: colors.ink, fontFamily: fonts.semibold }}>{typeName(last.type, last.type_label)}</Text>
+                    {" · " + statusName(last.status, last.status_label) + " · " + timeAgo(last.created_at)}
                   </>
                 ) : (
-                  "Още нямате сигнали."
+                  t("profile.noReports")
                 )}
               </Text>
             </View>
@@ -334,70 +348,64 @@ export default function ProfileScreen({ visible, onClose, onLogout, onSettings }
 
           {/* Settings */}
           <View style={styles.section}>
-            <Step number={settingsNumber}>Настройки</Step>
+            <Step number={settingsNumber}>{t("profile.settings")}</Step>
             <Choice
-              label="Тема"
+              label={t("profile.theme")}
               value={prefs.theme}
               onChange={(theme) => setAppearance({ theme })}
               options={[
-                { value: "dark", label: "Тъмна" },
-                { value: "light", label: "Светла" },
-                { value: "system", label: "Като устройството" },
+                { value: "dark", label: t("profile.theme.dark") },
+                { value: "light", label: t("profile.theme.light") },
+                { value: "system", label: t("profile.theme.system") },
               ]}
             />
             <View style={styles.settings}>
               <SettingRow
                 first
-                title="Известия"
-                hint={
-                  citizen
-                    ? "Въпросите като свидетел идват, докато приложението е отворено. Известия при затворено приложение има в уеб приложението."
-                    : "Известия получават гражданите за въпросите като свидетел."
-                }
+                title={t("profile.notify")}
+                hint={t(citizen ? "m.notify.citizen" : "m.notify.other")}
                 value={false}
                 onChange={() => {}}
                 disabled
               />
               {citizen && (
                 <SettingRow
-                  title="Искам да получавам въпроси като свидетел"
-                  hint="Да ви питаме дали виждате нещо, когато наблизо има нов сигнал."
+                  title={t("profile.witness")}
+                  hint={t("profile.witness.hint")}
                   value={settings.witness_questions}
                   onChange={(on) => saveSettings({ witness_questions: on })}
                 />
               )}
               <SettingRow
-                title="По-голям текст"
-                hint="Целият текст става с около 12% по-едър."
+                title={t("profile.large")}
+                hint={t("profile.large.hint")}
                 value={prefs.large}
                 onChange={(large) => setAppearance({ large })}
               />
               <SettingRow
-                title="По-малко движение"
-                hint="Без анимации. Включено, ако телефонът го иска."
+                title={t("profile.motion")}
+                hint={t("m.motion.hint")}
                 value={lessMotion}
                 onChange={(on) => setAppearance({ lessMotion: on })}
               />
             </View>
-            {/* The English version comes later: shown but disabled; the choice is saved with PATCH already. */}
+            {/* The language of the app: on the phone at once, and in the profile. Each name is in its own language. */}
             <Choice
-              label="Език"
-              note="скоро"
-              disabled
-              value={settings.language}
-              onChange={(language) => saveSettings({ language })}
+              label={t("profile.language")}
+              value={lang()}
+              onChange={chooseLanguage}
               options={[
-                { value: "bg", label: "Български" },
-                { value: "en", label: "English" },
+                { value: "bg", label: t("lang.bg") },
+                { value: "en", label: t("lang.en") },
               ]}
             />
           </View>
 
           {/* Security */}
           <View style={styles.section}>
-            <Step number={securityNumber}>Сигурност</Step>
+            <Step number={securityNumber}>{t("profile.security")}</Step>
             <PasswordField
-              label="Текуща парола"
+              label={t("profile.pw.current")}
               value={pw.current}
               onChange={(v) => setField("current", v)}
               error={pwErrors.current}
@@ -405,16 +413,16 @@ export default function ProfileScreen({ visible, onClose, onLogout, onSettings }
               inputRef={refs.current}
             />
             <PasswordField
-              label="Нова парола"
+              label={t("profile.pw.new")}
               value={pw.next}
               onChange={(v) => setField("next", v)}
               error={pwErrors.next}
-              hint="Поне 8 знака, различна от текущата."
+              hint={t("profile.pw.newHint")}
               autoComplete="new-password"
               inputRef={refs.next}
             />
             <PasswordField
-              label="Повторете новата парола"
+              label={t("profile.pw.repeat")}
               value={pw.repeat}
               onChange={(v) => setField("repeat", v)}
               error={pwErrors.repeat}
@@ -424,20 +432,17 @@ export default function ProfileScreen({ visible, onClose, onLogout, onSettings }
             {!!pwErrors.form && <Text style={[text.error, { marginBottom: 12 }]}>{pwErrors.form}</Text>}
             {pwDone && (
               <Text style={styles.done} accessibilityLiveRegion="polite">
-                Паролата е сменена.
+                {t("profile.pw.done")}
               </Text>
             )}
-            <Button title={pwBusy ? "Смяна…" : "Смени паролата"} onPress={changePassword} busy={pwBusy} />
-            <Button variant="ghost" title="Изход от профила" onPress={onLogout} style={{ marginTop: 12 }} />
+            <Button title={t(pwBusy ? "profile.pw.busy" : "profile.pw.submit")} onPress={changePassword} busy={pwBusy} />
+            <Button variant="ghost" title={t("profile.logout")} onPress={onLogout} style={{ marginTop: 12 }} />
           </View>
 
           {/* Privacy */}
           <View style={styles.privacy}>
-            <Eyebrow>Поверителност</Eyebrow>
-            <Text style={styles.privacyText}>
-              Местоположението ви се използва само докато приложението е отворено и не се запазва. Снимките остават на
-              нашия сървър.
-            </Text>
+            <Eyebrow>{t("profile.privacy")}</Eyebrow>
+            <Text style={styles.privacyText}>{t("profile.privacy.text")}</Text>
           </View>
         </ScrollView>
         <Toast toast={toast} top={insets.top + 64} />

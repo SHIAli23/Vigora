@@ -115,8 +115,8 @@ def model(monkeypatch):
 
     sent = []
 
-    async def guide_updated(view):
-        sent.append(view)
+    async def guide_updated(views):
+        sent.append(views["bg"])  # one view per language; the Bulgarian one is checked
 
     monkeypatch.setattr(notify, "guide_updated", guide_updated)
     fake.sent = sent

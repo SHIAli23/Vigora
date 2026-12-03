@@ -74,39 +74,41 @@ body[data-app="operator"] {
 }
 
 /* The counters: thin lines between them, a small eyebrow label and an Oswald number. */
+/* One row that shrinks: a label too long for its counter wraps onto a second line. */
 .stats {
   display: flex;
   flex: 1;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   margin: 0;
   min-width: 0;
 }
 
 .stat {
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
   gap: 2px;
-  min-width: 96px;
-  padding: 4px 16px;
+  padding: 4px 14px;
   border-left: 1px solid var(--line);
   border-radius: 8px;
 }
 
 .stat dt {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
   color: var(--ink-faint);
   font-size: 0.6875rem;
   font-weight: 500;
-  letter-spacing: 0.16em;
+  line-height: 1.3;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .stat dt::before {
   content: "";
   flex: none;
+  align-self: center;
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -563,6 +565,8 @@ body[data-app="operator"] {
 
 .detail-title h2 {
   margin: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
   font-family: var(--font-title);
   font-size: 1.625rem;
   font-weight: 700;
@@ -1102,12 +1106,19 @@ body[data-app="operator"] {
   }
 
   .topbar-actions {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
     margin-left: auto;
+  }
+
+  .stats {
+    flex-wrap: wrap;
   }
 
   .stat {
     flex: 1 1 calc(33% - 6px);
-    min-width: 0;
   }
 
   .map-column {
@@ -1309,8 +1320,7 @@ body[data-app="operator"] {
 
 /* "Повторение" button in the incident header. */
 .detail-replay {
-  flex: none;
-  align-self: flex-start;
+  margin-top: 8px;
 }
 
 /* Replay of how an incident developed: a large panel inside the page. */
@@ -1781,4 +1791,11 @@ body[data-app="operator"] {
   .op-chat-list .chat-msg.is-new {
     animation: none;
   }
+}
+
+/* Phones: the counters and the top bar buttons need every pixel. */
+@media (max-width: 520px) {
+  .brand-role { display: none; }
+  .stat { padding: 4px 8px; }
+  .stat dt { font-size: 0.625rem; letter-spacing: 0.04em; }
 }

@@ -2,19 +2,18 @@
 (function () {
   "use strict";
 
-  // The one next step for each status: the button text and the status it sends.
+  // The one next step for each status: the status it sends (the button text is tm.next.<status>).
   var NEXT_STEP = {
-    assigned: { label: "Приемам задачата", status: "accepted" },
-    accepted: { label: "Пристигнахме на място", status: "on_scene" },
-    on_scene: { label: "Случаят е приключен", status: "resolved" },
+    assigned: "accepted",
+    accepted: "on_scene",
+    on_scene: "resolved",
   };
-  var STEPS = [
-    { status: "accepted", label: "Приета" },
-    { status: "on_scene", label: "На място" },
-    { status: "resolved", label: "Приключена" },
-  ];
+  var STEPS = ["accepted", "on_scene", "resolved"]; // their names are tm.step.<status>
   var STEPS_DONE = { assigned: 0, accepted: 1, on_scene: 2, resolved: 3 };
-  var LEVEL_WORDS = { critical: "критичен", high: "висок", medium: "среден", low: "нисък" };
+
+  function t(key, params) {
+    return Vigora.t(key, params);
+  }
 
   var loginScreen = document.getElementById("login-screen");
   var appScreen = document.getElementById("app");
@@ -29,12 +28,14 @@
   var lastTaskId; // undefined until the first load, so the first load does not vibrate
   var drawnTaskId = null; // the task on screen, so only a new one drops in
   var busy = false;
+  var online = null; // the connection state shown; null while connecting
+  var shown = null; // {task, team} on screen, drawn again when the language changes
 
   // ---------- Login ----------
 
   Vigora.setupLogin({ role: "team", onSuccess: start });
 
-  // The profile builds its button and its screen; its "Изход" button is #logout below.
+  // The profile builds its button and its screen; its log-out button is #logout below.
   VigoraProfile.setup();
 
   document.getElementById("logout").addEventListener("click", function () {
@@ -46,10 +47,11 @@
     Vigora.reveal(loginScreen);
   });
 
-  function setConnection(online) {
-    connLabel.classList.toggle("online", online);
-    connLabel.classList.toggle("offline", !online);
-    connLabel.textContent = online ? "На линия" : "Няма връзка";
+  function setConnection(value) {
+    online = value;
+    connLabel.classList.toggle("online", online === true);
+    connLabel.classList.toggle("offline", online !== true);
+    connLabel.textContent = t(online === null ? "conn.connecting" : online ? "conn.online" : "conn.offline");
   }
 
   // ---------- Loading ----------
@@ -67,9 +69,17 @@
     }
   }
 
+  var shownTeam = null;
+
+  function labelTeam(team) {
+    shownTeam = team;
+    document.getElementById("team-name").textContent =
+      team.name + ", " + Vigora.label("teamKind", team.kind, team.kind_label);
+  }
+
   function render(data) {
     var team = data.team;
-    document.getElementById("team-name").textContent = team.name + ", " + team.kind_label;
+    labelTeam(team);
     loadingBox.classList.add("hidden");
 
     var task = data.task;
@@ -99,6 +109,7 @@
     var esc = Vigora.escapeHtml;
     var type = (Vigora.meta && Vigora.meta.byKey[task.type]) || null;
     var next = NEXT_STEP[task.status];
+    shown = { task: task, team: team };
     var confirmations = (task.reports_count - 1) + task.witness_yes;
     var descriptions = task.reports
       .map(function (r) { return (r.description || "").trim(); })
@@ -111,46 +122,49 @@
 
     var html = "";
     if (task.status === "assigned") {
-      html += '<div class="task-banner" role="alert">Нова задача от 112. Потвърдете, че я поемате.</div>';
+      html += '<div class="task-banner" role="alert">' + esc(t("tm.banner")) + "</div>";
     }
 
     html +=
       '<article class="task-card' + (fresh ? " is-new" : "") + '">' +
-        '<div class="task-map" id="task-map" aria-label="Карта на мястото"></div>' +
+        '<div class="task-map" id="task-map" aria-label="' + esc(t("tm.mapLabel")) + '"></div>' +
         '<div class="task-body">' +
           '<div class="task-head">' +
             "<div>" +
               '<h1 class="task-type display">' +
                 (type && type.icon ? '<span class="icon" aria-hidden="true">' + esc(type.icon) + "</span>" : "") +
-                esc(task.type_label) +
+                esc(Vigora.label("type", task.type, task.type_label)) +
               "</h1>" +
-              '<p class="task-meta">' + esc(task.status_label) + " · Получен в " + esc(Vigora.clock(task.created_at)) + "</p>" +
+              '<p class="task-meta">' + esc(t("tm.received", {
+                status: Vigora.label("status", task.status, task.status_label),
+                time: Vigora.clock(task.created_at),
+              })) + "</p>" +
             "</div>" +
-            '<div class="task-urgency level-' + esc(task.level) + '" title="Спешност">' +
+            '<div class="task-urgency level-' + esc(task.level) + '" title="' + esc(t("tm.urgency")) + '">' +
               "<strong>" + esc(task.urgency) + "</strong>" +
-              "<small>" + esc(LEVEL_WORDS[task.level] || task.level) + "</small>" +
+              "<small>" + esc(Vigora.label("level", task.level, task.level)) + "</small>" +
             "</div>" +
           "</div>" +
           progressHtml(task.status) +
           '<dl class="facts">' +
-            "<div><dt>Засегнати</dt><dd>" + esc(task.people_affected) + "</dd></div>" +
-            "<div><dt>Потвърждения</dt><dd>" + esc(confirmations) + "</dd></div>" +
-            "<div><dt>Снимки</dt><dd>" + (task.has_photo ? "да" : "не") + "</dd></div>" +
+            "<div><dt>" + esc(t("tm.affected")) + "</dt><dd>" + esc(task.people_affected) + "</dd></div>" +
+            "<div><dt>" + esc(t("tm.confirmations")) + "</dt><dd>" + esc(confirmations) + "</dd></div>" +
+            "<div><dt>" + esc(t("tm.photos")) + "</dt><dd>" + esc(t(task.has_photo ? "tm.yes" : "tm.no")) + "</dd></div>" +
           "</dl>" +
           '<section class="descriptions">' +
-            '<h2 class="eyebrow">Описания от гражданите</h2>' +
+            '<h2 class="eyebrow">' + esc(t("tm.descriptions")) + "</h2>" +
             (descriptions.length
               ? "<ul>" + descriptions.map(function (d) { return "<li>" + esc(d) + "</li>"; }).join("") + "</ul>"
-              : '<p class="hint">Няма описание от подателите.</p>') +
+              : '<p class="hint">' + esc(t("tm.noDescription")) + "</p>") +
           "</section>" +
           '<div class="task-actions">' +
             (next
-              ? '<button type="button" class="btn btn-next" id="next-step" data-status="' + esc(next.status) + '">' +
-                  esc(next.label) +
+              ? '<button type="button" class="btn btn-next" id="next-step" data-status="' + esc(next) + '"' +
+                  (busy ? " disabled" : "") + ">" + esc(t("tm.next." + task.status)) +
                 "</button>"
               : "") +
             '<a class="nav-link" target="_blank" rel="noopener" href="' + esc(directionsUrl(task)) + '">' +
-              "Навигация до мястото" +
+              esc(t("tm.navigate")) +
             "</a>" +
           "</div>" +
         "</div>" +
@@ -168,10 +182,10 @@
   function progressHtml(status) {
     var done = STEPS_DONE[status] || 0;
     return (
-      '<ol class="progress" aria-label="Напредък">' +
+      '<ol class="progress" aria-label="' + Vigora.escapeHtml(t("tm.progress")) + '">' +
       STEPS.map(function (step, index) {
         var state = index < done ? "done" : index === done ? "next" : "";
-        return '<li class="' + state + '">' + Vigora.escapeHtml(step.label) + "</li>";
+        return '<li class="' + state + '">' + Vigora.escapeHtml(t("tm.step." + step)) + "</li>";
       }).join("") +
       "</ol>"
     );
@@ -217,7 +231,7 @@
         method: "POST",
         json: { status: button.dataset.status },
       });
-      if (button.dataset.status === "resolved") Vigora.toast("Задачата е приключена.");
+      if (button.dataset.status === "resolved") Vigora.toast(t("tm.done"));
     } catch (e) {
       Vigora.toast(e.message, { error: true });
     } finally {
@@ -238,8 +252,7 @@
     loginScreen.classList.add("hidden");
     appScreen.classList.remove("hidden");
     loadingBox.classList.remove("hidden");
-    setConnection(false);
-    connLabel.textContent = "Свързване…";
+    setConnection(null);
 
     Vigora.loadMeta()
       .then(function () { if (lastTaskId) load(); }) // the type icon needs the meta data
@@ -256,11 +269,24 @@
     removeMap();
     lastTaskId = undefined;
     drawnTaskId = null;
+    shown = null;
+    shownTeam = null;
     taskBox.innerHTML = "";
     taskBox.classList.add("hidden");
     idleBox.classList.add("hidden");
     document.getElementById("team-name").textContent = "";
   }
+
+  // ---------- Language ----------
+
+  // A new language: the task card is drawn again from what is loaded (the same task, so it
+  // does not drop in again).
+  document.addEventListener("languagechange", function () {
+    if (!Vigora.session) return;
+    setConnection(online);
+    if (shownTeam) labelTeam(shownTeam);
+    if (shown && !taskBox.classList.contains("hidden")) renderTask(shown.task, shown.team);
+  });
 
   // A login from earlier in this tab is reused; an account of another role is dropped.
   var session = Vigora.session;

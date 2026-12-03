@@ -7,7 +7,8 @@ import MapView, { Marker } from "react-native-maps";
 import * as ImagePicker from "expo-image-picker";
 
 import * as api from "./api";
-import { formatDistance } from "./format";
+import { formatDistance, typeName } from "./format";
+import { has, t } from "./i18n";
 import { colors, createStyles, fonts, fs, isLight } from "./theme";
 import { Button, EASE, ICONS, LineIcon, Sheet, TypeIcon, text, useReducedMotion } from "./ui";
 
@@ -71,7 +72,7 @@ const PICKER_OPTIONS = {
 async function fromCamera() {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
-    Alert.alert("Няма достъп до камерата", "Разрешете камерата в настройките на телефона.");
+    Alert.alert(t("m.noCamera"), t("m.noCameraHint"));
     return null;
   }
   const result = await ImagePicker.launchCameraAsync(PICKER_OPTIONS);
@@ -85,29 +86,29 @@ async function fromLibrary() {
 
 function PhotoField({ photo, onChange, hint }) {
   function choose() {
-    Alert.alert("Снимка", "Само от безопасно място.", [
-      { text: "Камера", onPress: async () => onChange((await fromCamera()) || photo) },
-      { text: "Галерия", onPress: async () => onChange((await fromLibrary()) || photo) },
-      { text: "Отказ", style: "cancel" },
+    Alert.alert(t("c.photo"), t("m.photoSafe"), [
+      { text: t("m.camera"), onPress: async () => onChange((await fromCamera()) || photo) },
+      { text: t("m.gallery"), onPress: async () => onChange((await fromLibrary()) || photo) },
+      { text: t("common.cancel"), style: "cancel" },
     ]);
   }
   return (
     <View style={styles.field}>
       <Text style={text.label}>
-        Снимка <Text style={text.hint}>— {hint}</Text>
+        {t("c.photo")} <Text style={text.hint}>— {hint}</Text>
       </Text>
       {photo ? (
         <View style={styles.photoRow}>
           <Image source={{ uri: photo.uri }} style={styles.photo} />
           <View style={{ flex: 1, gap: 8 }}>
-            <Button variant="ghost" title="Смени" onPress={choose} />
-            <Button variant="quiet" title="Премахни" onPress={() => onChange(null)} />
+            <Button variant="ghost" title={t("m.photo.change")} onPress={choose} />
+            <Button variant="quiet" title={t("m.photo.remove")} onPress={() => onChange(null)} />
           </View>
         </View>
       ) : (
         <Pressable onPress={choose} style={({ pressed }) => [styles.photoAdd, pressed && { borderColor: colors.orange }]}>
           <LineIcon {...ICONS.camera} color={colors.inkSoft} />
-          <Text style={styles.photoAddText}>Добави снимка</Text>
+          <Text style={styles.photoAddText}>{t("m.photo.add")}</Text>
         </Pressable>
       )}
     </View>
@@ -147,16 +148,16 @@ export function ReportSheet({ type, start, onClose, onSent }) {
   }
 
   return (
-    <Sheet visible={!!type} onClose={onClose} title={type?.label} icon={<TypeIcon type={type} size={44} />}>
+    <Sheet visible={!!type} onClose={onClose} title={type ? typeName(type.key, type.label) : ""} icon={<TypeIcon type={type} size={44} />}>
       {type?.life_threatening && (
         <Pressable onPress={() => Linking.openURL("tel:112")} style={styles.danger} accessibilityRole="link">
           <LineIcon {...ICONS.phone} size={18} color={colors.redText} />
-          <Text style={styles.dangerText}>Ако някой е в опасност сега — обадете се на 112</Text>
+          <Text style={styles.dangerText}>{t("c.report.danger")}</Text>
         </Pressable>
       )}
 
       <View style={styles.field}>
-        <Text style={text.label}>Къде е?</Text>
+        <Text style={text.label}>{t("c.report.where")}</Text>
         <View style={styles.mapBox}>
           <MapView
             style={StyleSheet.absoluteFill}
@@ -169,17 +170,17 @@ export function ReportSheet({ type, start, onClose, onSent }) {
             </Marker>
           </MapView>
         </View>
-        <Text style={[text.hint, { marginTop: 8 }]}>Докоснете картата или плъзнете маркера.</Text>
+        <Text style={[text.hint, { marginTop: 8 }]}>{t("m.report.place")}</Text>
       </View>
 
       <View style={styles.field}>
-        <Text style={text.label}>Какво виждате?</Text>
+        <Text style={text.label}>{t("c.report.what")}</Text>
         <TextInput
           value={description}
           onChangeText={setDescription}
           maxLength={500}
           multiline
-          placeholder="Напр. „Мъж е паднал на тротоара и не отговаря“"
+          placeholder={t("c.report.placeholder")}
           placeholderTextColor={colors.inkFaint}
           selectionColor={colors.orange}
           style={styles.textarea}
@@ -188,22 +189,22 @@ export function ReportSheet({ type, start, onClose, onSent }) {
       </View>
 
       <View style={styles.field}>
-        <Text style={text.label}>Колко души са засегнати?</Text>
+        <Text style={text.label}>{t("c.report.people")}</Text>
         <View style={styles.stepper}>
-          <Pressable style={styles.stepperBtn} onPress={() => setPeople(Math.max(0, people - 1))} disabled={people === 0} accessibilityLabel="По-малко">
+          <Pressable style={styles.stepperBtn} onPress={() => setPeople(Math.max(0, people - 1))} disabled={people === 0} accessibilityLabel={t("c.less")}>
             <Text style={[styles.stepperSign, people === 0 && { color: colors.inkFaint }]}>−</Text>
           </Pressable>
           <Text style={[text.number, styles.stepperValue]}>{people}</Text>
-          <Pressable style={styles.stepperBtn} onPress={() => setPeople(Math.min(100, people + 1))} disabled={people === 100} accessibilityLabel="Повече">
+          <Pressable style={styles.stepperBtn} onPress={() => setPeople(Math.min(100, people + 1))} disabled={people === 100} accessibilityLabel={t("c.more")}>
             <Text style={styles.stepperSign}>+</Text>
           </Pressable>
         </View>
       </View>
 
-      <PhotoField photo={photo} onChange={setPhoto} hint="по желание" />
+      <PhotoField photo={photo} onChange={setPhoto} hint={t("m.photo.optional")} />
 
       {!!error && <Text style={[text.error, { marginBottom: 12 }]}>{error}</Text>}
-      <Button variant="danger" title={sending ? "Изпращане…" : "Изпрати сигнала"} onPress={send} busy={sending} />
+      <Button variant="danger" title={t(sending ? "c.report.sending" : "c.report.send")} onPress={send} busy={sending} />
     </Sheet>
   );
 }
@@ -237,13 +238,13 @@ export function LocationSheet({ visible, start, onPick, onUseGps, onClose }) {
       setPoint(found);
       mapRef.current?.animateToRegion(region(found, true), 400);
     } else {
-      setError("GPS не е достъпен. Посочете мястото на картата.");
+      setError(t("m.loc.noGps"));
     }
   }
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Къде се намирате?" scroll={false}>
-      <Text style={[text.hint, { marginBottom: 12 }]}>Докоснете картата там, където сте в момента.</Text>
+    <Sheet visible={visible} onClose={onClose} title={t("c.loc.title")} scroll={false}>
+      <Text style={[text.hint, { marginBottom: 12 }]}>{t("c.loc.hint")}</Text>
       <View style={[styles.mapBox, { height: 380 }]}>
         <MapView
           ref={mapRef}
@@ -261,8 +262,8 @@ export function LocationSheet({ visible, start, onPick, onUseGps, onClose }) {
       </View>
       {!!error && <Text style={[text.error, { marginTop: 10 }]}>{error}</Text>}
       <View style={styles.actions}>
-        <Button variant="ghost" title="Използвай GPS" onPress={useGps} busy={locating} style={{ flex: 1 }} />
-        <Button title="Готово" onPress={onClose} style={{ flex: 1 }} />
+        <Button variant="ghost" title={t("c.loc.gps")} onPress={useGps} busy={locating} style={{ flex: 1 }} />
+        <Button title={t("c.loc.done")} onPress={onClose} style={{ flex: 1 }} />
       </View>
     </Sheet>
   );
@@ -275,6 +276,14 @@ function formatLeft(ms) {
   const m = Math.floor(total / 60);
   const s = String(total % 60).padStart(2, "0");
   return m + ":" + s;
+}
+
+// The question in the current language, built here from the type like on the web; a type the
+// app does not know keeps the server's text.
+function questionText(question) {
+  if (!has("c.q." + question.type)) return question.question;
+  const type = typeName(question.type, question.type_label).toLowerCase();
+  return (question.violent ? t("c.q.warn") : "") + t("c.q.text", { type, question: t("c.q." + question.type) });
 }
 
 export function QuestionSheet({ question, type, deadline, onAnswered, onSkip }) {
@@ -320,13 +329,13 @@ export function QuestionSheet({ question, type, deadline, onAnswered, onSkip }) 
     <Sheet
       visible={!!question}
       onClose={onSkip}
-      title={question ? "Сигнал на " + formatDistance(question.distance_m) + " от вас" : ""}
+      title={question ? t("m.q.title", { distance: formatDistance(question.distance_m) }) : ""}
       icon={<TypeIcon type={type} size={44} />}
     >
       {question && (
         <>
           <Text style={[text.title, styles.question]} accessibilityRole="header">
-            {question.question}
+            {questionText(question)}
           </Text>
           <View style={[styles.mapBox, { height: 150, marginBottom: 16 }]} pointerEvents="none">
             <MapView style={StyleSheet.absoluteFill} initialRegion={region(point, true)} scrollEnabled={false} zoomEnabled={false} {...mapProps()}>
@@ -336,17 +345,17 @@ export function QuestionSheet({ question, type, deadline, onAnswered, onSkip }) 
             </MapView>
           </View>
 
-          <PhotoField photo={photo} onChange={setPhoto} hint="по желание, само при „Да“" />
+          <PhotoField photo={photo} onChange={setPhoto} hint={t("m.photo.optionalYes")} />
 
           {!!error && <Text style={[text.error, { marginBottom: 12 }]}>{error}</Text>}
 
           <View style={styles.actions}>
-            <Button variant="success" title="Да, виждам" onPress={() => answer("yes")} busy={answering === "yes"} disabled={!!answering} style={{ flex: 1.4 }} />
-            <Button variant="ghost" title="Не" onPress={() => answer("no")} busy={answering === "no"} disabled={!!answering} style={{ flex: 1 }} />
+            <Button variant="success" title={t("c.answer.yes")} onPress={() => answer("yes")} busy={answering === "yes"} disabled={!!answering} style={{ flex: 1.4 }} />
+            <Button variant="ghost" title={t("c.answer.no")} onPress={() => answer("no")} busy={answering === "no"} disabled={!!answering} style={{ flex: 1 }} />
           </View>
-          <Button variant="quiet" title="Не виждам оттук" onPress={() => answer("unsure")} disabled={!!answering} style={{ marginTop: 4 }} />
+          <Button variant="quiet" title={t("c.answer.unsure")} onPress={() => answer("unsure")} disabled={!!answering} style={{ marginTop: 4 }} />
           <Text style={[text.hint, styles.timer, left < 60000 && { color: colors.amber }]}>
-            Можете да отговорите още {formatLeft(left)} мин.
+            {t("c.q.timer", { time: formatLeft(left) })}
           </Text>
         </>
       )}
@@ -381,10 +390,10 @@ export function SentSheet({ message, onClose }) {
             <LineIcon {...ICONS.check} size={34} strokeWidth={3} color={colors.onOrange} />
           </View>
         </Animated.View>
-        <Text style={[text.title, styles.sentTitle]}>Сигналът е изпратен</Text>
+        <Text style={[text.title, styles.sentTitle]}>{t("m.sent.title")}</Text>
         <Text style={styles.sentText}>{message}</Text>
       </View>
-      <Button title="Добре" onPress={onClose} />
+      <Button title={t("common.ok")} onPress={onClose} />
     </Sheet>
   );
 }

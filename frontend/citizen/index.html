@@ -30,7 +30,7 @@
   </script>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Vigora">
-  <title>Vigora — Граждани</title>
+  <title data-i18n="c.pageTitle">Vigora — Граждани</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
@@ -45,6 +45,7 @@
   <main id="login-screen" class="login-page hidden" aria-labelledby="login-title">
     <div class="login-giant display" aria-hidden="true">Vig<span>o</span>ra</div>
     <div class="login-card">
+      <div data-lang-switch></div>
       <button type="button" class="theme-toggle" data-theme-toggle aria-label="Светла тема" title="Светла тема">
         <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
         <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -53,22 +54,22 @@
         <div class="radar-plane"><i></i><i></i><i></i><span class="radar-sweep"></span></div>
         <span class="radar-core"></span>
       </div>
-      <a class="wordmark" href="/" aria-label="Vigora — начална страница">Vig<em>o</em>ra</a>
-      <p class="app-name eyebrow rise">Граждани</p>
+      <a class="wordmark" href="/" aria-label="Vigora — начална страница" data-i18n-attr="aria-label:common.home">Vig<em>o</em>ra</a>
+      <p class="app-name eyebrow rise" data-i18n="login.citizen.app">Граждани</p>
       <h1 class="login-title display rise" id="login-title">Вход за граждани</h1>
 
       <form id="login-form" class="rise" novalidate>
         <div class="field hidden" id="full-name-field">
-          <label for="full_name">Име и фамилия</label>
+          <label for="full_name" data-i18n="login.fullName">Име и фамилия</label>
           <input id="full_name" name="full_name" autocomplete="name" maxlength="100">
         </div>
         <div class="field">
-          <label for="username">Потребителско име</label>
+          <label for="username" data-i18n="login.username">Потребителско име</label>
           <input id="username" name="username" autocomplete="username" autocapitalize="none"
                  spellcheck="false" required>
         </div>
         <div class="field">
-          <label for="password">Парола</label>
+          <label for="password" data-i18n="login.password">Парола</label>
           <input id="password" name="password" type="password" autocomplete="current-password" required>
         </div>
         <p id="login-error" class="error-text hidden" role="alert"></p>
@@ -80,7 +81,7 @@
       </button>
 
       <div class="demo-accounts rise" id="demo-accounts">
-        <p class="hint">Демо акаунти. Отворете различни раздели за различни хора.</p>
+        <p class="hint" data-i18n="login.demoCitizens">Демо акаунти. Отворете различни раздели за различни хора.</p>
         <div class="demo-list">
           <button type="button" data-demo-user="citizen1" data-demo-pass="citizen123">Иван</button>
           <button type="button" data-demo-user="citizen2" data-demo-pass="citizen123">Мария</button>
@@ -95,14 +96,15 @@
   <!-- Home after login -->
   <div id="app-screen" class="hidden">
     <a class="call-bar" href="tel:112">
-      <span>При опасност за живота се обадете</span>
+      <span data-i18n="call.bar">При опасност за живота се обадете</span>
       <span class="call-pill">112</span>
     </a>
 
     <div class="app-header-wrap">
       <header class="app-header">
-        <a class="wordmark" href="/" aria-label="Vigora — начална страница">Vig<em>o</em>ra</a>
+        <a class="wordmark" href="/" aria-label="Vigora — начална страница" data-i18n-attr="aria-label:common.home">Vig<em>o</em>ra</a>
         <span class="header-right">
+          <div data-lang-switch></div>
           <button type="button" class="theme-toggle" data-theme-toggle aria-label="Светла тема" title="Светла тема">
             <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
             <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -116,7 +118,7 @@
     <main class="app-main">
       <h1 id="greeting" class="greeting display rise">Какво се случва?</h1>
 
-      <p class="eyebrow home-eyebrow rise" id="place-label">Вашето място</p>
+      <p class="eyebrow home-eyebrow rise" id="place-label" data-i18n="c.place">Вашето място</p>
       <section class="status-stage rise" aria-labelledby="place-label">
         <div class="status-card tilt" id="status-card" data-state="pending">
           <div class="radar radar-status" aria-hidden="true">
@@ -129,48 +131,48 @@
               <i class="ping"></i>
             </span>
             <span class="status-text">
-              <small>Вашето местоположение</small>
+              <small data-i18n="c.yourLocation">Вашето местоположение</small>
               <b id="loc-text">Търсим…</b>
             </span>
           </div>
           <div class="status-foot">
             <span class="status-chip" id="loc-chip">GPS</span>
-            <span class="status-chip status-chip-live">Директно към 112</span>
+            <span class="status-chip status-chip-live" data-i18n="c.direct">Директно към 112</span>
           </div>
         </div>
       </section>
 
-      <p class="eyebrow step-label rise"><span class="step-num">01</span>Подайте сигнал</p>
-      <p class="hint rise">Изберете вида на сигнала. Ще го видят операторите на 112 веднага.</p>
+      <p class="eyebrow step-label rise"><span class="step-num">01</span><span data-i18n="c.step1">Подайте сигнал</span></p>
+      <p class="hint rise" data-i18n="c.step1.hint">Изберете вида на сигнала. Ще го видят операторите на 112 веднага.</p>
 
-      <div id="type-grid" class="type-grid" aria-label="Вид на сигнала"></div>
+      <div id="type-grid" class="type-grid" aria-label="Вид на сигнала" data-i18n-attr="aria-label:c.typeGrid"></div>
 
-      <p class="eyebrow step-label step-label-gap rise"><span class="step-num">02</span>Помогнете наблизо</p>
+      <p class="eyebrow step-label step-label-gap rise"><span class="step-num">02</span><span data-i18n="c.step2">Помогнете наблизо</span></p>
       <section class="witness-card rise" aria-labelledby="witness-title">
         <div class="witness-head">
           <span class="witness-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
           </span>
-          <h2 id="witness-title" class="witness-title">Помагам като свидетел</h2>
+          <h2 id="witness-title" class="witness-title" data-i18n="c.witness.title">Помагам като свидетел</h2>
           <button type="button" class="switch" id="witness-switch" role="switch" aria-checked="false"
                   aria-labelledby="witness-title">
             <span class="switch-thumb"></span>
           </button>
         </div>
-        <p class="witness-text">
+        <p class="witness-text" data-i18n="c.witness.text">
           Когато наблизо има нов сигнал, ще ви попитаме дали виждате нещо. Пазим само приблизителна
           зона и я забравяме, когато затворите приложението.
         </p>
         <div class="witness-foot">
-          <span class="witness-loc">Местоположение: <b id="witness-loc">още не е определено</b></span>
-          <button type="button" class="btn btn-quiet btn-small" id="pick-location">Избери на картата</button>
+          <span class="witness-loc"><span data-i18n="c.witness.loc">Местоположение:</span> <b id="witness-loc">още не е определено</b></span>
+          <button type="button" class="btn btn-quiet btn-small" id="pick-location" data-i18n="c.pickOnMap">Избери на картата</button>
         </div>
       </section>
 
       <section class="my-reports" aria-labelledby="my-reports-title">
-        <p class="eyebrow step-label rise"><span class="step-num">03</span>Следете статуса</p>
+        <p class="eyebrow step-label rise"><span class="step-num">03</span><span data-i18n="c.step3">Следете статуса</span></p>
         <div class="section-title rise">
-          <h2 id="my-reports-title" class="display">Моите сигнали</h2>
+          <h2 id="my-reports-title" class="display" data-i18n="c.myReports">Моите сигнали</h2>
           <span class="report-count" id="my-reports-count"></span>
         </div>
         <div id="my-reports" class="report-list" aria-live="polite"></div>
@@ -184,47 +186,47 @@
       <div class="sheet-head">
         <span id="report-icon" class="type-icon sheet-icon" aria-hidden="true"></span>
         <h2 id="report-title" class="sheet-title display">Сигнал</h2>
-        <button type="button" class="sheet-close" data-close aria-label="Затвори">
+        <button type="button" class="sheet-close" data-close aria-label="Затвори" data-i18n-attr="aria-label:common.close">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
 
-      <a id="report-danger" class="danger-line hidden" href="tel:112">
+      <a id="report-danger" class="danger-line hidden" href="tel:112" data-i18n="c.report.danger">
         Ако някой е в опасност сега — обадете се на 112
       </a>
 
       <div class="field">
-        <span class="field-label eyebrow">Къде е?</span>
-        <div id="report-map" class="report-map" aria-label="Карта. Преместете маркера на мястото на случая."></div>
-        <span class="hint" id="report-place">Плъзнете маркера или докоснете картата.</span>
+        <span class="field-label eyebrow" data-i18n="c.report.where">Къде е?</span>
+        <div id="report-map" class="report-map" aria-label="Карта. Преместете маркера на мястото на случая." data-i18n-attr="aria-label:c.report.mapLabel"></div>
+        <span class="hint" id="report-place" data-i18n="c.report.place">Плъзнете маркера или докоснете картата.</span>
       </div>
 
       <div class="field">
-        <label for="report-description" class="eyebrow">Какво виждате?</label>
+        <label for="report-description" class="eyebrow" data-i18n="c.report.what">Какво виждате?</label>
         <textarea id="report-description" name="description" maxlength="500" rows="3"
-                  placeholder="Напр. „Мъж е паднал на тротоара и не отговаря“"></textarea>
+                  placeholder="Напр. „Мъж е паднал на тротоара и не отговаря“" data-i18n-attr="placeholder:c.report.placeholder"></textarea>
         <span class="hint counter"><span id="report-count">0</span>/500</span>
       </div>
 
       <div class="field">
-        <span class="field-label eyebrow" id="people-label">Колко души са засегнати?</span>
+        <span class="field-label eyebrow" id="people-label" data-i18n="c.report.people">Колко души са засегнати?</span>
         <div class="stepper" role="group" aria-labelledby="people-label">
-          <button type="button" class="stepper-btn" id="people-minus" aria-label="По-малко">−</button>
+          <button type="button" class="stepper-btn" id="people-minus" aria-label="По-малко" data-i18n-attr="aria-label:c.less">−</button>
           <output id="people-value" aria-live="polite">0</output>
-          <button type="button" class="stepper-btn" id="people-plus" aria-label="Повече">+</button>
+          <button type="button" class="stepper-btn" id="people-plus" aria-label="Повече" data-i18n-attr="aria-label:c.more">+</button>
         </div>
       </div>
 
       <div class="field">
-        <span class="field-label eyebrow">Снимка <span class="hint">— по желание, само от безопасно място</span></span>
+        <span class="field-label eyebrow"><span data-i18n="c.photo">Снимка</span> <span class="hint" data-i18n="c.photo.optional">— по желание, само от безопасно място</span></span>
         <input id="report-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"
                capture="environment" class="photo-input">
         <label for="report-photo" class="btn photo-take">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-          Снимай сега
+          <span data-i18n="c.photo.take">Снимай сега</span>
         </label>
-        <p id="report-photo-chosen" class="photo-chosen hidden" aria-live="polite">Снимката е добавена</p>
-        <p class="hint photo-tip">Снимка от мястото помага на 112 повече от изтеглена</p>
+        <p id="report-photo-chosen" class="photo-chosen hidden" aria-live="polite" data-i18n="c.photo.added">Снимката е добавена</p>
+        <p class="hint photo-tip" data-i18n="c.photo.tip">Снимка от мястото помага на 112 повече от изтеглена</p>
       </div>
 
       <p id="report-error" class="error-text hidden" role="alert"></p>
@@ -237,17 +239,17 @@
   <dialog id="location-sheet" class="sheet" aria-labelledby="location-title">
     <div class="sheet-body">
       <div class="sheet-head">
-        <h2 id="location-title" class="sheet-title display">Къде се намирате?</h2>
-        <button type="button" class="sheet-close" data-close aria-label="Затвори">
+        <h2 id="location-title" class="sheet-title display" data-i18n="c.loc.title">Къде се намирате?</h2>
+        <button type="button" class="sheet-close" data-close aria-label="Затвори" data-i18n-attr="aria-label:common.close">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
-      <p class="hint location-hint">Докоснете картата там, където сте в момента.</p>
-      <div id="location-map" class="location-map" aria-label="Карта за избор на местоположение"></div>
+      <p class="hint location-hint" data-i18n="c.loc.hint">Докоснете картата там, където сте в момента.</p>
+      <div id="location-map" class="location-map" aria-label="Карта за избор на местоположение" data-i18n-attr="aria-label:c.loc.mapLabel"></div>
       <p id="location-error" class="error-text hidden" role="alert"></p>
       <div class="sheet-actions">
-        <button type="button" class="btn" id="use-gps">Използвай GPS</button>
-        <button type="button" class="btn btn-primary" data-close>Готово</button>
+        <button type="button" class="btn" id="use-gps" data-i18n="c.loc.gps">Използвай GPS</button>
+        <button type="button" class="btn btn-primary" data-close data-i18n="c.loc.done">Готово</button>
       </div>
     </div>
   </dialog>
@@ -258,7 +260,7 @@
       <div class="sheet-head">
         <span id="question-icon" class="type-icon sheet-icon" aria-hidden="true"></span>
         <p class="question-where eyebrow" id="question-where"></p>
-        <button type="button" class="sheet-close" data-close aria-label="Затвори">
+        <button type="button" class="sheet-close" data-close aria-label="Затвори" data-i18n-attr="aria-label:common.close">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
@@ -267,24 +269,24 @@
       <div id="question-map" class="question-map" aria-hidden="true"></div>
 
       <div class="field">
-        <span class="field-label eyebrow">Снимка <span class="hint">— по желание, само при „Да“ и само от безопасно място</span></span>
+        <span class="field-label eyebrow"><span data-i18n="c.photo">Снимка</span> <span class="hint" data-i18n="c.photo.optionalYes">— по желание, само при „Да“ и само от безопасно място</span></span>
         <input id="question-photo" type="file" accept="image/jpeg,image/png,image/webp"
                capture="environment" class="photo-input">
         <label for="question-photo" class="btn photo-take">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-          Снимай сега
+          <span data-i18n="c.photo.take">Снимай сега</span>
         </label>
-        <p id="question-photo-chosen" class="photo-chosen hidden" aria-live="polite">Снимката е добавена</p>
-        <p class="hint photo-tip">Снимка от мястото помага на 112 повече от изтеглена</p>
+        <p id="question-photo-chosen" class="photo-chosen hidden" aria-live="polite" data-i18n="c.photo.added">Снимката е добавена</p>
+        <p class="hint photo-tip" data-i18n="c.photo.tip">Снимка от мястото помага на 112 повече от изтеглена</p>
       </div>
 
       <p id="question-error" class="error-text hidden" role="alert"></p>
 
       <div class="answer-row">
-        <button type="button" class="btn btn-answer btn-yes" data-answer="yes">Да, виждам</button>
-        <button type="button" class="btn btn-outline btn-answer" data-answer="no">Не</button>
+        <button type="button" class="btn btn-answer btn-yes" data-answer="yes" data-i18n="c.answer.yes">Да, виждам</button>
+        <button type="button" class="btn btn-outline btn-answer" data-answer="no" data-i18n="c.answer.no">Не</button>
       </div>
-      <button type="button" class="btn btn-quiet btn-block" data-answer="unsure">Не виждам оттук</button>
+      <button type="button" class="btn btn-quiet btn-block" data-answer="unsure" data-i18n="c.answer.unsure">Не виждам оттук</button>
       <p class="hint question-timer" id="question-timer" aria-live="off"></p>
     </div>
   </dialog>
@@ -293,38 +295,38 @@
   <dialog id="chat-sheet" class="chat-screen" aria-labelledby="chat-title">
     <div class="chat-layout">
       <a class="chat-danger" href="tel:112">
-        <span>При опасност за живота се обадете на 112</span>
+        <span data-i18n="c.chat.danger">При опасност за живота се обадете на 112</span>
         <span class="call-pill" aria-hidden="true">112</span>
       </a>
 
       <header class="chat-head">
-        <button type="button" class="sheet-close chat-back" data-close aria-label="Назад към началото" autofocus>
+        <button type="button" class="sheet-close chat-back" data-close aria-label="Назад към началото" autofocus data-i18n-attr="aria-label:c.chat.back">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
         </button>
         <span class="chat-mark chat-head-mark" aria-hidden="true">V</span>
         <div class="chat-head-text">
-          <h2 id="chat-title" class="chat-title">Vigora помощник</h2>
+          <h2 id="chat-title" class="chat-title" data-i18n="chat.assistant">Vigora помощник</h2>
           <p id="chat-sub" class="chat-sub"></p>
         </div>
       </header>
 
       <div id="chat-list" class="chat-list" role="log" aria-live="polite" aria-relevant="additions"
-           aria-label="Съобщения" tabindex="0"></div>
+           aria-label="Съобщения" tabindex="0" data-i18n-attr="aria-label:c.chat.list"></div>
 
       <div class="chat-foot">
         <p id="chat-typing" class="chat-typing hidden" role="status">
-          <span class="chat-mark" aria-hidden="true">V</span>пише<i></i><i></i><i></i>
+          <span class="chat-mark" aria-hidden="true">V</span><span data-i18n="c.chat.typing">пише</span><i></i><i></i><i></i>
         </p>
         <p id="chat-error" class="error-text chat-error hidden" role="alert"></p>
-        <p id="chat-closed" class="hint chat-closed hidden">Случаят е приключен. Можете да четете съобщенията.</p>
+        <p id="chat-closed" class="hint chat-closed hidden" data-i18n="c.chat.closed">Случаят е приключен. Можете да четете съобщенията.</p>
         <form id="chat-form" class="chat-form" novalidate>
           <div class="chat-input-wrap">
-            <label for="chat-input" class="sr-only">Съобщение до 112</label>
+            <label for="chat-input" class="sr-only" data-i18n="c.chat.label">Съобщение до 112</label>
             <textarea id="chat-input" class="chat-input" rows="1" maxlength="500" autocomplete="off"
-                      placeholder="Още подробности или въпрос…" aria-describedby="chat-count"></textarea>
+                      placeholder="Още подробности или въпрос…" aria-describedby="chat-count" data-i18n-attr="placeholder:c.chat.placeholder"></textarea>
             <span id="chat-count" class="chat-count" aria-live="off"><span>0</span>/500</span>
           </div>
-          <button type="submit" class="btn btn-primary chat-send" id="chat-send" aria-label="Изпрати съобщението">
+          <button type="submit" class="btn btn-primary chat-send" id="chat-send" aria-label="Изпрати съобщението" data-i18n-attr="aria-label:c.chat.send">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
           </button>
         </form>
@@ -334,6 +336,8 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/shared/i18n.js"></script>
+  <script src="texts.js"></script>
   <script src="/shared/vigora.js"></script>
   <script src="/shared/chat.js"></script>
   <script src="/shared/profile.js"></script>

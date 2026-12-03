@@ -28,7 +28,7 @@
       }
     })();
   </script>
-  <title>Vigora — Екип</title>
+  <title data-i18n="tm.pageTitle">Vigora — Екип</title>
   <link rel="icon" href="/citizen/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
@@ -41,37 +41,38 @@
   <main id="login-screen" class="login-page hidden" aria-labelledby="login-title">
     <div class="login-giant display" aria-hidden="true">Vig<span>o</span>ra</div>
     <div class="login-card">
+      <div data-lang-switch></div>
       <button type="button" class="theme-toggle" data-theme-toggle aria-label="Светла тема" title="Светла тема">
         <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
         <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
-      <a class="wordmark" href="/" aria-label="Vigora — начална страница">Vig<em>o</em>ra</a>
-      <p class="app-name eyebrow rise">Приложение за екипи</p>
-      <h1 class="login-title display rise" id="login-title">Вход за екипи</h1>
+      <a class="wordmark" href="/" aria-label="Vigora — начална страница" data-i18n-attr="aria-label:common.home">Vig<em>o</em>ra</a>
+      <p class="app-name eyebrow rise" data-i18n="login.team.app">Приложение за екипи</p>
+      <h1 class="login-title display rise" id="login-title" data-i18n="login.team.title">Вход за екипи</h1>
 
       <form id="login-form" class="rise" novalidate>
         <div class="field">
-          <label for="username">Потребителско име</label>
+          <label for="username" data-i18n="login.username">Потребителско име</label>
           <input id="username" name="username" autocomplete="username" autocapitalize="none"
                  spellcheck="false" required>
         </div>
         <div class="field">
-          <label for="password">Парола</label>
+          <label for="password" data-i18n="login.password">Парола</label>
           <input id="password" name="password" type="password" autocomplete="current-password" required>
         </div>
         <p id="login-error" class="error-text hidden" role="alert"></p>
-        <button type="submit" class="btn btn-primary btn-block">Вход</button>
+        <button type="submit" class="btn btn-primary btn-block" data-i18n="login.submit">Вход</button>
       </form>
 
       <div class="demo-accounts rise">
-        <p class="hint">Демо екипи</p>
+        <p class="hint" data-i18n="login.demoTeams">Демо екипи</p>
         <div class="demo-list">
-          <button type="button" data-demo-user="med1" data-demo-pass="team123">Линейка 1</button>
-          <button type="button" data-demo-user="med2" data-demo-pass="team123">Линейка 2</button>
-          <button type="button" data-demo-user="fire1" data-demo-pass="team123">Пожарна 1</button>
-          <button type="button" data-demo-user="fire2" data-demo-pass="team123">Пожарна 2</button>
-          <button type="button" data-demo-user="police1" data-demo-pass="team123">Патрул 1</button>
-          <button type="button" data-demo-user="police2" data-demo-pass="team123">Патрул 2</button>
+          <button type="button" data-demo-user="med1" data-demo-pass="team123" data-i18n="demo.med1">Линейка 1</button>
+          <button type="button" data-demo-user="med2" data-demo-pass="team123" data-i18n="demo.med2">Линейка 2</button>
+          <button type="button" data-demo-user="fire1" data-demo-pass="team123" data-i18n="demo.fire1">Пожарна 1</button>
+          <button type="button" data-demo-user="fire2" data-demo-pass="team123" data-i18n="demo.fire2">Пожарна 2</button>
+          <button type="button" data-demo-user="police1" data-demo-pass="team123" data-i18n="demo.police1">Патрул 1</button>
+          <button type="button" data-demo-user="police2" data-demo-pass="team123" data-i18n="demo.police2">Патрул 2</button>
         </div>
       </div>
     </div>
@@ -81,10 +82,11 @@
   <div id="app" class="team-app hidden">
     <header class="team-header">
       <div class="team-header-main">
-        <a class="wordmark" href="/" aria-label="Vigora — начална страница">Vig<em>o</em>ra</a>
+        <a class="wordmark" href="/" aria-label="Vigora — начална страница" data-i18n-attr="aria-label:common.home">Vig<em>o</em>ra</a>
         <span id="team-name" class="team-name"></span>
       </div>
       <div class="team-header-actions">
+        <div data-lang-switch></div>
         <button type="button" class="theme-toggle" data-theme-toggle aria-label="Светла тема" title="Светла тема">
           <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
           <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -95,14 +97,14 @@
     </header>
 
     <main class="team-main">
-      <div id="loading" class="team-loading" role="status"><span class="loadbar" aria-hidden="true"></span>Зареждане…</div>
+      <div id="loading" class="team-loading" role="status"><span class="loadbar" aria-hidden="true"></span><span data-i18n="common.loading">Зареждане…</span></div>
 
       <!-- No active task -->
       <section id="idle" class="idle hidden" aria-live="polite">
         <div class="idle-giant display" aria-hidden="true">Vig<span>o</span>ra</div>
-        <div class="idle-ring" aria-hidden="true"><span>свободен</span></div>
-        <h1 class="display">Няма активна задача</h1>
-        <p>Новата задача ще се появи тук веднага, когато операторът на 112 ви изпрати.</p>
+        <div class="idle-ring" aria-hidden="true"><span data-i18n="tm.free">свободен</span></div>
+        <h1 class="display" data-i18n="tm.idle.title">Няма активна задача</h1>
+        <p data-i18n="tm.idle.text">Новата задача ще се появи тук веднага, когато операторът на 112 ви изпрати.</p>
       </section>
 
       <!-- Active task, drawn by app.js -->
@@ -112,6 +114,8 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/shared/i18n.js"></script>
+  <script src="texts.js"></script>
   <script src="/shared/vigora.js"></script>
   <script src="/shared/profile.js"></script>
   <script src="app.js"></script>

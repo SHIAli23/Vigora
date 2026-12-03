@@ -19,6 +19,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Create all database tables and the demo data when the server starts."""
     # Load and check the situation guide's list first: a broken file stops the start with a clear error.
     guide_service.guide()
+    guide_service.translation()  # the English texts, checked against the list
     Base.metadata.create_all(bind=engine)
     if settings.seed_demo_data:
         with SessionLocal() as db:

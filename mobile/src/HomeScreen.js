@@ -9,7 +9,8 @@ import * as Haptics from "expo-haptics";
 import * as SecureStore from "expo-secure-store";
 
 import * as api from "./api";
-import { formatDistance, people, timeAgo, toDate } from "./format";
+import { formatDistance, people, statusName, timeAgo, toDate, typeName } from "./format";
+import { t } from "./i18n";
 import ProfileScreen, { ProfileButton } from "./ProfileScreen";
 import { LocationSheet, QuestionSheet, ReportSheet, SentSheet } from "./sheets";
 import { alpha, colors, createStyles, fonts, fs } from "./theme";
@@ -33,7 +34,7 @@ function TypeTile({ type, index, onPress }) {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         }}
         accessibilityRole="button"
-        accessibilityLabel={type.label + (type.life_threatening ? ", спешно" : "")}
+        accessibilityLabel={type.life_threatening ? t("m.tileUrgent", { type: typeName(type.key, type.label) }) : typeName(type.key, type.label)}
       >
         {({ pressed }) => (
           <View onLayout={sweep.onLayout} style={[styles.tile, pressed && styles.tilePressed]}>
@@ -43,11 +44,11 @@ function TypeTile({ type, index, onPress }) {
               {type.life_threatening && (
                 <View style={styles.urgent}>
                   <View style={styles.urgentDot} />
-                  <Text style={styles.urgentText}>спешно</Text>
+                  <Text style={styles.urgentText}>{t("c.urgent")}</Text>
                 </View>
               )}
             </View>
-            <Text style={styles.tileLabel}>{type.label}</Text>
+            <Text style={styles.tileLabel}>{typeName(type.key, type.label)}</Text>
           </View>
         )}
       </Pressable>
@@ -137,7 +138,7 @@ function ReportCard({ report, type, highlight, initial, index }) {
 
   const [pill, pillBg] = pillColors(report.status);
   let meta = timeAgo(report.created_at);
-  if (report.confirmations > 0) meta += ", потвърден от " + people(report.confirmations);
+  if (report.confirmations > 0) meta += ", " + t("c.confirmedBy", { people: people(report.confirmations) });
 
   return (
     <Animated.View
@@ -160,9 +161,9 @@ function ReportCard({ report, type, highlight, initial, index }) {
       >
         <View style={[styles.reportBar, { backgroundColor: type?.color || colors.inkFaint }]} />
         <View style={styles.reportTop}>
-          <Text style={styles.reportType}>{report.type_label}</Text>
+          <Text style={styles.reportType}>{typeName(report.type, report.type_label)}</Text>
           <View style={[styles.pill, { backgroundColor: pillBg, borderColor: alpha(pill, 0.35) }]}>
-            <Text style={[styles.pillText, { color: pill }]}>{report.status_label}</Text>
+            <Text style={[styles.pillText, { color: pill }]}>{statusName(report.status, report.status_label)}</Text>
           </View>
         </View>
         {!!report.description && <Text style={styles.reportDesc}>{report.description}</Text>}
@@ -182,9 +183,10 @@ export default function HomeScreen({ session, onLogout }) {
   const [online, setOnline] = useState(false);
   const [toast, setToast] = useState(null);
 
-  // Location: from the GPS, or picked on the map for witness mode.
+  // Location: from the GPS, or picked on the map for witness mode. The status keeps text keys,
+  // so it is drawn in the language of the moment.
   const [gps, setGps] = useState(null);
-  const [gpsState, setGpsState] = useState({ state: "pending", text: "Търсим…", chip: "GPS" });
+  const [gpsState, setGpsState] = useState({ state: "pending", text: "c.loc.searching", chip: null });
   const [manual, setManual] = useState(null);
 
   // Sheets
@@ -221,22 +223,18 @@ export default function HomeScreen({ session, onLogout }) {
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (!permission.granted) {
-        setGpsState({ state: "off", text: "Посочете мястото на картата", chip: "GPS изключен" });
+        setGpsState({ state: "off", text: "c.loc.pick", chip: "c.loc.gpsOff" });
         return null;
       }
-      if (!state.current.gps) setGpsState({ state: "pending", text: "Търсим…", chip: "GPS" });
+      if (!state.current.gps) setGpsState({ state: "pending", text: "c.loc.searching", chip: null });
       const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const point = { latitude: position.coords.latitude, longitude: position.coords.longitude };
       const accuracy = Math.round(position.coords.accuracy || 0);
       setGps(point);
-      setGpsState({
-        state: "found",
-        text: "Определено" + (accuracy ? " · ±" + formatDistance(accuracy) : ""),
-        chip: "GPS включен",
-      });
+      setGpsState({ state: "found", text: "c.loc.found", accuracy, chip: "c.loc.gpsOn" });
       return point;
     } catch (e) {
-      if (!state.current.gps) setGpsState({ state: "off", text: "Посочете мястото на картата", chip: "GPS изключен" });
+      if (!state.current.gps) setGpsState({ state: "off", text: "c.loc.pick", chip: "c.loc.gpsOff" });
       return null;
     }
   }, []);
@@ -304,7 +302,7 @@ export default function HomeScreen({ session, onLogout }) {
 
   function answered(q, value, error) {
     if (error) showToast(error, "error");
-    else showToast(value === "yes" ? "Благодарим! Потвърждението е изпратено." : "Благодарим за отговора.", "success");
+    else showToast(t(value === "yes" ? "m.thanksYes" : "c.answer.thanks"), "success");
     showNext();
   }
 
@@ -344,7 +342,7 @@ export default function HomeScreen({ session, onLogout }) {
     if (on && settings.current.witness_questions === false) {
       try {
         settings.current = await api.request("/api/me/settings", { method: "PATCH", json: { witness_questions: true } });
-        showToast("Въпросите като свидетел са включени отново.");
+        showToast(t("c.witness.backOn"));
       } catch (e) {
         showToast(e.message, "error");
       }
@@ -394,7 +392,7 @@ export default function HomeScreen({ session, onLogout }) {
       },
       onEvent: (event, data) => {
         if (event === "report.status") {
-          showToast("Вашият сигнал: " + data.status_label);
+          showToast(t("c.statusToast", { status: statusName(data.status, data.status_label) }));
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
           loadReports(data.incident_id);
         } else if (event === "witness.question") {
@@ -422,13 +420,9 @@ export default function HomeScreen({ session, onLogout }) {
   }
 
   function sentMessage(result) {
-    if (result.merged) {
-      return "Други хора вече са съобщили за това. Вашият сигнал е добавен като потвърждение и вдига спешността му.";
-    }
-    if (result.witnesses_asked > 0) {
-      return "Операторът на 112 го вижда. Попитахме " + people(result.witnesses_asked) + " наблизо дали го потвърждават.";
-    }
-    return "Операторът на 112 го вижда. Ще ви уведомим, когато екип поеме случая.";
+    if (result.merged) return t("c.sent.merged");
+    if (result.witnesses_asked > 0) return t("c.sent.asked", { people: people(result.witnesses_asked) });
+    return t("c.sent.plain");
   }
 
   useEffect(() => {
@@ -438,6 +432,9 @@ export default function HomeScreen({ session, onLogout }) {
   // ---------- Render ----------
 
   const firstName = (session.user.full_name || "").trim().split(/\s+/)[0];
+  // The greeting around the name, so the name alone can be orange: ["Hello, ", ". What…"].
+  const greeting = firstName ? t("c.greetingName").split("{name}") : [t("c.greetingNoName"), ""];
+  const gpsText = t(gpsState.text) + (gpsState.accuracy ? " · ±" + formatDistance(gpsState.accuracy) : "");
   const radarColor = gpsState.state === "found" ? colors.orange : colors.amber;
   const chipTone =
     gpsState.state === "found" ? [colors.orangeBright, colors.orangeSoft] : gpsState.state === "off" ? [colors.amber, colors.amberSoft] : [colors.inkSoft, colors.tint];
@@ -451,10 +448,10 @@ export default function HomeScreen({ session, onLogout }) {
         onPress={() => Linking.openURL("tel:112")}
         style={{ paddingTop: insets.top, backgroundColor: colors.emergencyDeep }}
         accessibilityRole="link"
-        accessibilityLabel="При опасност за живота се обадете на 112"
+        accessibilityLabel={t("c.chat.danger")}
       >
         <LinearGradient colors={[colors.emergencyDeep, colors.emergency, colors.emergencyDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.callBar}>
-          <Text style={styles.callText}>При опасност за живота се обадете</Text>
+          <Text style={styles.callText}>{t("m.call")}</Text>
           <View style={styles.callPill}>
             <Text style={styles.callPillText}>112</Text>
           </View>
@@ -465,7 +462,7 @@ export default function HomeScreen({ session, onLogout }) {
         <Wordmark size={19} />
         <View style={styles.headerRight}>
           <View style={[styles.connDot, { backgroundColor: online ? colors.teal : colors.inkFaint }]} />
-          <Text style={styles.connText}>{online ? "На линия" : "Свързване…"}</Text>
+          <Text style={styles.connText}>{t(online ? "conn.online" : "conn.connecting")}</Text>
           <ProfileButton user={session.user} onPress={() => setProfileOpen(true)} />
         </View>
       </View>
@@ -476,15 +473,15 @@ export default function HomeScreen({ session, onLogout }) {
       >
         <Rise index={0}>
           <Text style={[text.title, styles.greeting]} accessibilityRole="header">
-            {firstName ? "Здравейте, " : "Здравейте. "}
+            {greeting[0]}
             {!!firstName && <Text style={{ color: colors.orange }}>{firstName}</Text>}
-            {firstName ? ". " : ""}Какво се случва?
+            {greeting[1]}
           </Text>
         </Rise>
 
         {/* Location status, with a small radar. */}
         <Rise index={1}>
-        <Eyebrow>Вашето място</Eyebrow>
+        <Eyebrow>{t("c.place")}</Eyebrow>
         <GlowCard style={{ marginBottom: 36 }}>
           <View style={styles.statusRadar}>
             <Radar size={120} color={radarColor} active={gpsState.state !== "off"} />
@@ -494,30 +491,30 @@ export default function HomeScreen({ session, onLogout }) {
               <LineIcon {...ICONS.pin} color={gpsState.state === "found" ? colors.orangeBright : colors.inkSoft} />
             </View>
             <View style={{ flex: 1, paddingRight: 70 }}>
-              <Text style={styles.statusSmall}>Вашето местоположение</Text>
-              <Text style={styles.statusText}>{gpsState.text}</Text>
+              <Text style={styles.statusSmall}>{t("c.yourLocation")}</Text>
+              <Text style={styles.statusText}>{gpsText}</Text>
             </View>
           </View>
           <View style={styles.statusFoot}>
             <View style={[styles.chip, { borderColor: chipTone[0] === colors.inkSoft ? colors.lineStrong : alpha(chipTone[0], 0.35), backgroundColor: chipTone[1] }]}>
-              <Text style={[styles.chipText, { color: chipTone[0] }]}>{gpsState.chip}</Text>
+              <Text style={[styles.chipText, { color: chipTone[0] }]}>{gpsState.chip ? t(gpsState.chip) : "GPS"}</Text>
             </View>
             <View style={[styles.chip, { borderColor: colors.orangeLine, backgroundColor: colors.orangeSoft }]}>
-              <Text style={[styles.chipText, { color: colors.orangeBright }]}>Директно към 112</Text>
+              <Text style={[styles.chipText, { color: colors.orangeBright }]}>{t("c.direct")}</Text>
             </View>
           </View>
         </GlowCard>
         </Rise>
 
         <Rise index={2}>
-          <StepLabel number="01">Подайте сигнал</StepLabel>
-          <Text style={[text.hint, styles.lead]}>Изберете вида на сигнала. Ще го видят операторите на 112 веднага.</Text>
+          <StepLabel number="01">{t("c.step1")}</StepLabel>
+          <Text style={[text.hint, styles.lead]}>{t("c.step1.hint")}</Text>
         </Rise>
 
         {!!metaError && (
           <View style={{ gap: 10, marginBottom: 12 }}>
             <Text style={text.error}>{metaError}</Text>
-            <Button variant="ghost" title="Опитай пак" onPress={loadMeta} />
+            <Button variant="ghost" title={t("m.retry")} onPress={loadMeta} />
           </View>
         )}
         <View style={styles.grid}>
@@ -535,52 +532,49 @@ export default function HomeScreen({ session, onLogout }) {
         </View>
 
         <StepLabel number="02" style={{ marginTop: 40 }}>
-          Помогнете наблизо
+          {t("c.step2")}
         </StepLabel>
         <View style={[styles.witness, witnessOn && styles.witnessOn]}>
           <View style={styles.witnessHead}>
             <View style={styles.witnessIcon}>
               <LineIcon {...ICONS.eye} size={20} color={witnessOn ? colors.orangeBright : colors.inkSoft} />
             </View>
-            <Text style={styles.witnessTitle}>Помагам като свидетел</Text>
+            <Text style={styles.witnessTitle}>{t("c.witness.title")}</Text>
             <Switch
               value={witnessOn}
               onValueChange={switchWitness}
               trackColor={{ false: colors.well, true: colors.orange }}
               thumbColor="#ffffff"
               ios_backgroundColor={colors.well}
-              accessibilityLabel="Помагам като свидетел"
+              accessibilityLabel={t("c.witness.title")}
             />
           </View>
-          <Text style={styles.witnessText}>
-            Когато наблизо има нов сигнал, ще ви попитаме дали виждате нещо. Пазим само приблизителна зона и я
-            забравяме, когато затворите приложението.
-          </Text>
+          <Text style={styles.witnessText}>{t("c.witness.text")}</Text>
           <View style={styles.witnessFoot}>
             <Text style={[text.hint, { flex: 1 }]}>
-              Местоположение:{" "}
+              {t("c.witness.loc")}{" "}
               <Text style={{ color: witnessPoint ? colors.orangeBright : colors.ink, fontFamily: fonts.semibold }}>
-                {manual ? "избрано на картата" : gps ? "по GPS" : "още не е определено"}
+                {t(manual ? "m.witness.manual" : gps ? "c.witness.gps" : "c.witness.unknown")}
               </Text>
             </Text>
-            <Button variant="ghost" title="Избери на картата" onPress={() => setPickingLocation(true)} textStyle={{ fontSize: fs(14) }} style={{ marginTop: 10 }} />
+            <Button variant="ghost" title={t("c.pickOnMap")} onPress={() => setPickingLocation(true)} textStyle={{ fontSize: fs(14) }} style={{ marginTop: 10 }} />
           </View>
         </View>
 
         <StepLabel number="03" style={{ marginTop: 40 }}>
-          Следете статуса
+          {t("c.step3")}
         </StepLabel>
         <View style={styles.sectionTitle}>
           <Text style={[text.title, styles.h2]} accessibilityRole="header">
-            Моите сигнали
+            {t("c.myReports")}
           </Text>
           {!!reports?.length && <Text style={[text.number, styles.count]}>{reports.length}</Text>}
         </View>
         {!!reportsError && <Text style={text.error}>{reportsError}</Text>}
-        {reports === null && !reportsError && <Text style={text.hint}>Зареждане…</Text>}
+        {reports === null && !reportsError && <Text style={text.hint}>{t("common.loading")}</Text>}
         {reports && reports.length === 0 && (
           <View style={styles.empty}>
-            <Text style={[text.hint, { textAlign: "center" }]}>Още нямате подадени сигнали.</Text>
+            <Text style={[text.hint, { textAlign: "center" }]}>{t("c.noReports")}</Text>
           </View>
         )}
         <View style={{ gap: 10 }}>

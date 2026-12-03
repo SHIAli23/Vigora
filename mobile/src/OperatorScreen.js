@@ -10,7 +10,8 @@ import * as Haptics from "expo-haptics";
 import * as api from "./api";
 import IncidentDetail from "./IncidentDetail";
 import ProfileScreen, { ProfileButton } from "./ProfileScreen";
-import { people, timeAgo } from "./format";
+import { people, statusName, timeAgo, typeName } from "./format";
+import { label, t } from "./i18n";
 import { SOFIA, mapTheme } from "./sheets";
 import { alpha, colors, createStyles, fonts } from "./theme";
 import { Button, Eyebrow, ICONS, LineIcon, Rise, Toast, Wordmark, text, useReducedMotion } from "./ui";
@@ -18,8 +19,6 @@ import { Button, Eyebrow, ICONS, LineIcon, Rise, Toast, Wordmark, text, useReduc
 const STATS_EVERY_MS = 15000;
 const INCIDENTS_EVERY_MS = 30000; // waiting time raises the urgency, so reload now and then
 const OPEN_STATUSES = ["new", "assigned", "accepted", "on_scene"];
-const TEAM_LETTERS = { medical: "М", fire: "П", police: "Р" };
-const LEVEL_WORDS = { critical: "критичен", high: "висок", medium: "среден", low: "нисък" };
 const LEVEL_ORDER = { low: 0, medium: 1, high: 2, critical: 3 };
 // The same levels as the web panel: red, orange, amber, grey.
 // A function, so the colors are read in the current theme.
@@ -35,11 +34,15 @@ function levelText(color) {
   return color === colors.orange ? colors.orangeBright : color;
 }
 
-// Seconds as "45 с" or "3 мин"; "—" when there is nothing to measure yet.
+// Seconds as "45 s" or "3 min"; "—" when there is nothing to measure yet.
 function formatWait(seconds) {
   if (seconds == null) return "—";
-  if (seconds < 60) return seconds + " с";
-  return Math.round(seconds / 60) + " мин";
+  if (seconds < 60) return t("o.wait.s", { value: seconds });
+  return t("o.wait.min", { value: Math.round(seconds / 60) });
+}
+
+function levelWord(level) {
+  return label("level", level, level);
 }
 
 // The highest urgency first; equal urgency: the one waiting longest first.
@@ -85,12 +88,12 @@ function Stat({ label, value, alert }) {
 // A team: a square with a letter, orange when free, grey when busy.
 function TeamMarker({ team }) {
   const busy = team.status !== "available";
-  const letter = TEAM_LETTERS[team.kind] || (team.name || "?").charAt(0).toUpperCase();
+  const letter = label("teamLetter", team.kind, (team.name || "?").charAt(0).toUpperCase());
   return (
     <Marker
       coordinate={{ latitude: team.lat, longitude: team.lng }}
       title={team.name}
-      description={busy ? "зает" : "свободен"}
+      description={t(busy ? "o.teamBusy" : "o.teamFree")}
       anchor={{ x: 0.5, y: 0.5 }}
       zIndex={1}
     >
@@ -110,8 +113,8 @@ function IncidentMarker({ incident, type, selected, onPress }) {
   return (
     <Marker
       coordinate={{ latitude: incident.lat, longitude: incident.lng }}
-      title={incident.type_label}
-      description={"Спешност " + Math.round(incident.urgency) + " · " + (LEVEL_WORDS[incident.level] || incident.level)}
+      title={typeName(incident.type, incident.type_label)}
+      description={t("o.urgencyLine", { score: Math.round(incident.urgency), level: levelWord(incident.level) })}
       anchor={{ x: 0.5, y: 0.5 }}
       zIndex={z}
       onPress={onPress}
@@ -154,13 +157,13 @@ function Ticket({ incident, selected, changedAt, onPress }) {
   const level = levelColors()[incident.level] || colors.inkFaint;
   const pills = [];
   if (incident.confirmed) {
-    pills.push(<Pill key="c" tone="green" label={"Потвърден от " + people(incident.reports_count - 1 + incident.witness_yes)} />);
+    pills.push(<Pill key="c" tone="green" label={t("o.confirmedBy", { people: people(incident.reports_count - 1 + incident.witness_yes) })} />);
   } else if (incident.witnesses_asked > 0) {
-    pills.push(<Pill key="w" label={"Чака свидетели (" + incident.witnesses_asked + ")"} />);
+    pills.push(<Pill key="w" label={t("o.waitingWitnesses", { count: incident.witnesses_asked })} />);
   }
-  if (incident.witness_no > 0) pills.push(<Pill key="n" tone="red" label={"Отхвърлен от " + people(incident.witness_no)} />);
-  if (incident.has_photo) pills.push(<Pill key="p" label="Снимка" />);
-  if (incident.assigned_team) pills.push(<Pill key="s" tone="blue" label={incident.status_label} />);
+  if (incident.witness_no > 0) pills.push(<Pill key="n" tone="red" label={t("o.deniedBy", { people: people(incident.witness_no) })} />);
+  if (incident.has_photo) pills.push(<Pill key="p" label={t("o.pill.photo")} />);
+  if (incident.assigned_team) pills.push(<Pill key="s" tone="blue" label={statusName(incident.status, incident.status_label)} />);
 
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }}>
@@ -177,17 +180,17 @@ function Ticket({ incident, selected, changedAt, onPress }) {
       >
         <View style={[styles.score, { backgroundColor: level === colors.inkFaint ? colors.blueSoft : alpha(level, 0.15) }]}>
           <Text style={[text.number, styles.scoreNumber, { color: levelText(level) }]}>{Math.round(incident.urgency)}</Text>
-          <Text style={[styles.scoreWord, { color: levelText(level) }]}>{LEVEL_WORDS[incident.level] || incident.level}</Text>
+          <Text style={[styles.scoreWord, { color: levelText(level) }]}>{levelWord(incident.level)}</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={styles.ticketTop}>
             <Text style={styles.ticketType} numberOfLines={1}>
-              {incident.type_label}
+              {typeName(incident.type, incident.type_label)}
             </Text>
             <Text style={styles.ticketTime}>{timeAgo(incident.created_at)}</Text>
           </View>
           <Text style={styles.ticketPeople}>
-            {incident.people_affected > 0 ? incident.people_affected + " засегнати" : "Брой засегнати не е посочен"}
+            {incident.people_affected > 0 ? t("o.affected", { count: incident.people_affected }) : t("o.affectedUnknown")}
           </Text>
           {pills.length > 0 && <View style={styles.pills}>{pills}</View>}
         </View>
@@ -266,7 +269,7 @@ export default function OperatorScreen({ onLogout }) {
     else setChanged((old) => ({ ...old, [incident.id]: Date.now() }));
     if (incident.id === detailIdRef.current) setDetailVersion((n) => n + 1);
     if (isNew && incident.level === "critical") {
-      showToast("Нов критичен сигнал: " + incident.type_label, "error");
+      showToast(t("o.newCritical", { type: typeName(incident.type, incident.type_label) }), "error");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
     }
   }, []);
@@ -301,7 +304,7 @@ export default function OperatorScreen({ onLogout }) {
           applyIncident(data, event === "incident.created");
           loadStats();
         } else if (event === "team.updated") {
-          setTeams((list) => list.map((t) => (t.id === data.id ? data : t)));
+          setTeams((list) => list.map((team) => (team.id === data.id ? data : team)));
           loadStats();
           setDetailVersion((n) => n + 1); // the free teams to choose from may have changed
         } else if (event === "demo.reset") {
@@ -331,17 +334,17 @@ export default function OperatorScreen({ onLogout }) {
 
   function confirmReset() {
     Alert.alert(
-      "Нулиране на демото",
-      "Всички сигнали, свидетелски отговори и задачи ще бъдат изтрити, а екипите ще станат свободни. Акаунтите остават. Това не може да се отмени.",
+      t("o.reset.title"),
+      t("o.reset.text"),
       [
-        { text: "Отказ", style: "cancel" },
+        { text: t("common.cancel"), style: "cancel" },
         {
-          text: "Нулирай",
+          text: t("o.reset.confirm"),
           style: "destructive",
           onPress: async () => {
             try {
               await api.request("/api/demo/reset", { method: "POST" });
-              showToast("Демото е нулирано.", "success");
+              showToast(t("o.resetDone"), "success");
               clearIncidents();
               loadStats();
               loadTeams();
@@ -377,11 +380,11 @@ export default function OperatorScreen({ onLogout }) {
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <View style={styles.brand}>
           <Wordmark size={19} />
-          <Text style={styles.role}>Оператор 112</Text>
+          <Text style={styles.role}>{t("role.operator")}</Text>
         </View>
         <View style={styles.headerRight}>
           <View style={[styles.connDot, { backgroundColor: online ? colors.orange : colors.red }]} />
-          <Text style={styles.connText}>{online ? "На линия" : "Няма връзка"}</Text>
+          <Text style={styles.connText}>{t(online ? "conn.online" : "conn.offline")}</Text>
           <ProfileButton user={api.getSession()?.user} onPress={() => setProfileOpen(true)} />
         </View>
       </View>
@@ -391,13 +394,13 @@ export default function OperatorScreen({ onLogout }) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.orange} colors={[colors.orange]} />}
       >
         <Rise index={0} style={styles.stats}>
-          <Stat label="Активни" value={v(s.open)} />
-          <Stat label="Критични" value={v(s.critical)} alert={critical > 0} />
-          <Stat label="Потвърдени" value={v(s.confirmed)} />
-          <Stat label="До потвърждение" value={stats ? formatWait(s.avg_seconds_to_confirmation) : "—"} />
-          <Stat label="Свободни екипи" value={stats ? s.teams_available + "/" + s.teams_total : "—"} />
+          <Stat label={t("top.stat.open")} value={v(s.open)} />
+          <Stat label={t("top.stat.critical")} value={v(s.critical)} alert={critical > 0} />
+          <Stat label={t("top.stat.confirmed")} value={v(s.confirmed)} />
+          <Stat label={t("top.stat.confirmTime")} value={stats ? formatWait(s.avg_seconds_to_confirmation) : "—"} />
+          <Stat label={t("top.stat.teams")} value={stats ? s.teams_available + "/" + s.teams_total : "—"} />
           {/* "online" counts open connections per role, e.g. {"operator": 1, "citizen": 3}. */}
-          <Stat label="Граждани онлайн" value={v((s.online && s.online.citizen) || 0)} />
+          <Stat label={t("top.stat.online")} value={v((s.online && s.online.citizen) || 0)} />
         </Rise>
 
         <View style={styles.mapBox}>
@@ -423,32 +426,32 @@ export default function OperatorScreen({ onLogout }) {
           </MapView>
         </View>
         <View style={styles.legend}>
-          {(meta ? meta.types : []).map((t) => (
-            <View key={t.key} style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: t.color }]} />
-              <Text style={styles.legendText}>{t.label}</Text>
+          {(meta ? meta.types : []).map((type) => (
+            <View key={type.key} style={styles.legendItem}>
+              <View style={[styles.legendDot, { backgroundColor: type.color }]} />
+              <Text style={styles.legendText}>{typeName(type.key, type.label)}</Text>
             </View>
           ))}
           <View style={styles.legendItem}>
             <View style={styles.legendTeam}>
-              <Text style={styles.legendTeamText}>М</Text>
+              <Text style={styles.legendTeamText}>{t("teamLetter.medical")}</Text>
             </View>
-            <Text style={styles.legendText}>Екип</Text>
+            <Text style={styles.legendText}>{t("o.legendTeam")}</Text>
           </View>
         </View>
 
         <Rise index={1} style={styles.section}>
-          <Eyebrow style={{ paddingHorizontal: 4 }}>Опашка</Eyebrow>
+          <Eyebrow style={{ paddingHorizontal: 4 }}>{t("m.queue")}</Eyebrow>
           <View style={styles.sectionHead}>
             <Text style={[text.title, styles.h2]} accessibilityRole="header">
-              Сигнали по спешност
+              {t("o.queue")}
             </Text>
             {queue.length > 0 && <Text style={[text.number, styles.count]}>{queue.length}</Text>}
           </View>
           {queue.length === 0 ? (
             <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>Няма активни сигнали.</Text>
-              <Text style={[text.hint, { textAlign: "center" }]}>Новите ще се появят тук автоматично.</Text>
+              <Text style={styles.emptyTitle}>{t("o.queue.empty")}</Text>
+              <Text style={[text.hint, { textAlign: "center" }]}>{t("o.queue.emptyHint")}</Text>
             </View>
           ) : (
             <View style={{ gap: 8 }}>
@@ -470,15 +473,15 @@ export default function OperatorScreen({ onLogout }) {
             <View style={styles.detailIcon}>
               <LineIcon {...ICONS.pin} size={26} color={colors.inkFaint} strokeWidth={1.6} />
             </View>
-            <Text style={[text.title, styles.detailTitle]}>Изберете сигнал</Text>
+            <Text style={[text.title, styles.detailTitle]}>{t("o.empty.title")}</Text>
             <Text style={[text.hint, { textAlign: "center", maxWidth: 280 }]}>
-              Изберете сигнал от списъка или от картата, за да видите подробностите и да изпратите екип.
+              {t("m.empty.text")}
             </Text>
           </View>
         </View>
 
         <View style={styles.section}>
-          <Button variant="ghost" title="Нулирай демото" onPress={confirmReset} />
+          <Button variant="ghost" title={t("top.resetDemo")} onPress={confirmReset} />
         </View>
       </ScrollView>
 

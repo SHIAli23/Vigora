@@ -43,7 +43,7 @@ from app.models import (
 )
 from app.rules import get_type
 from app.seed import TEAMS as BASE_TEAMS
-from app.services import urgency
+from app.services import event_keys, urgency
 from app.services.geo import distance_m
 from app.services.incidents import STATUS_LABELS, iso
 from app.services.photo_check import LEVEL_CHECK, LEVEL_OK, LEVEL_WARNING
@@ -280,6 +280,7 @@ def _with_urgency(incident, moments, reports, requests, checks, start: datetime)
                 "time": iso(m.at),
                 "kind": m.kind,
                 "text": m.text,
+                "event": event_keys.describe(m.text, [n for n in [m.data.get("team_name")] if n]),
                 "level": result.level,
                 "level_label": LEVEL_LABELS[result.level],
                 "score": result.score,
